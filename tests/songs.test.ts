@@ -51,6 +51,9 @@ describe('teclado en pantalla', () => {
     expect(viewFor([36])!.left).toBe(0);
     expect(viewFor([96])!.right).toBe(WHITE_KEYS);
     expect(viewFor([])).toBeNull();
+    // Teclas grandes: menos teclas a lo ancho, sin dejar fuera ninguna nota.
+    expect(viewFor([60], 10)!.right - viewFor([60], 10)!.left).toBe(10);
+    expect(viewFor([48, 76], 10)!.right - viewFor([48, 76], 10)!.left).toBeGreaterThan(15);
   });
 
   it('distingue teclas blancas y negras al tocar', () => {

@@ -7,7 +7,7 @@ import { onKeyboard, type Song } from '../../songs/model';
 import { button, h } from '../dom';
 import { drawNotes } from '../fallingNotes';
 import { drawKeyboard } from '../keyboard';
-import { keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
+import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
 import { HAND_COLOR } from '../theme';
 
 const HANDS: [HandChoice, string][] = [
@@ -22,6 +22,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   let speed = 2;
   let loop: Loop | null = null;
   let names = localStorage.getItem('piano.names') !== 'off';
+  let size = Math.max(0, KEY_SIZES.findIndex((s) => s.id === localStorage.getItem('piano.keySize')));
   let practice: Practice;
   let view: View | null = null;
   let summaryShown = false;
@@ -52,6 +53,14 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     speed = (speed + 1) % SPEEDS.length;
     speedButton.textContent = speedLabel();
     practice.speed = SPEEDS[speed];
+  });
+
+  const sizeLabel = () => `Teclas ${KEY_SIZES[size].label}`;
+  const sizeButton = button(sizeLabel(), () => {
+    size = (size + 1) % KEY_SIZES.length;
+    sizeButton.textContent = sizeLabel();
+    localStorage.setItem('piano.keySize', KEY_SIZES[size].id);
+    view = null; // Salta al nuevo acercamiento sin animarlo.
   });
 
   const fromLabel = h('span');
@@ -99,6 +108,8 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     else void enterFullscreen();
   });
   fullscreen.ariaLabel = 'Pantalla completa';
+  const restartButton = button('↺', restart);
+  restartButton.ariaLabel = 'Reiniciar';
   const connectButton = button('Conectar', () => void connect());
 
   function press(midi: number) {
@@ -115,7 +126,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
 
   // Tocar las teclas dibujadas hace de piano simulado.
   const pointers = new Map<number, number>();
-  const keyboardHeight = () => Math.min(130, canvas.clientHeight * 0.34);
+  const keyboardHeight = () => Math.min(KEY_SIZES[size].max, canvas.clientHeight * KEY_SIZES[size].share);
   canvas.onpointerdown = (event) => {
     const box = canvas.getBoundingClientRect();
     const top = box.height - keyboardHeight();
@@ -169,9 +180,9 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
 
   function moveView(seconds: number) {
     const soon = song.notes
-      .filter((n) => n.start + n.duration >= practice.time - 0.3 && n.start <= practice.time + 4)
+      .filter((n) => practice.required(n) && n.start + n.duration >= practice.time - 0.3 && n.start <= practice.time + KEY_SIZES[size].ahead)
       .map((n) => n.midi);
-    const target = viewFor([...soon, ...practice.pending().map((t) => t.midi)]);
+    const target = viewFor([...soon, ...practice.pending().map((t) => t.midi)], KEY_SIZES[size].minSpan);
     if (!view) view = target ?? { left: 0, right: WHITE_KEYS };
     else if (target) {
       const ease = 1 - Math.exp(-seconds * 4);
@@ -231,7 +242,8 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
         speedButton,
         loopButton,
         namesButton,
-        button('Reiniciar', restart),
+        sizeButton,
+        restartButton,
         fullscreen,
       ),
       loopPanel,
@@ -251,7 +263,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   });
   const stopState = onState((state) => {
     // Aquí hay poco sitio: con el piano conectado basta una palabra.
-    status.textContent = state.kind === 'connected' ? '● Conectado' : state.text;
+    status.textContent = state.kind === 'connected' ? '● Conectado' : state.kind === 'idle' ? 'Sin piano' : state.text;
     status.title = state.text;
     status.className = `status ${state.kind}`;
     connectButton.hidden = isOpen(state);

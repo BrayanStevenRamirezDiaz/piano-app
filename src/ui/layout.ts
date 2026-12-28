@@ -22,17 +22,26 @@ export interface View {
   right: number;
 }
 
-const MIN_SPAN = 15;
+/**
+ * Tamaños de tecla que se pueden elegir. `minSpan`: teclas blancas como mínimo a lo ancho.
+ * `ahead`: segundos de notas futuras que la vista intenta abarcar (menos = más acercamiento).
+ * `share` y `max`: alto del teclado, como parte de la pantalla y en píxeles.
+ */
+export const KEY_SIZES = [
+  { id: 'large', label: 'grandes', minSpan: 10, ahead: 2, share: 0.48, max: 200 },
+  { id: 'medium', label: 'medianas', minSpan: 15, ahead: 4, share: 0.34, max: 130 },
+  { id: 'small', label: 'pequeñas', minSpan: 22, ahead: 4, share: 0.26, max: 100 },
+];
 
-/** Tramo del teclado que muestra esas notas, con al menos dos octavas. */
-export function viewFor(midis: number[]): View | null {
+/** Tramo del teclado que muestra esas notas, con al menos `minSpan` teclas blancas. */
+export function viewFor(midis: number[], minSpan = 15): View | null {
   const found = midis.map(keyBox).filter((b): b is KeyBox => !!b);
   if (found.length === 0) return null;
   let left = Math.floor(Math.min(...found.map((b) => b.x))) - 1;
   let right = Math.ceil(Math.max(...found.map((b) => b.x + b.width))) + 1;
-  if (right - left < MIN_SPAN) {
-    left -= Math.floor((MIN_SPAN - (right - left)) / 2);
-    right = left + MIN_SPAN;
+  if (right - left < minSpan) {
+    left -= Math.floor((minSpan - (right - left)) / 2);
+    right = left + minSpan;
   }
   if (left < 0) [left, right] = [0, right - left];
   if (right > WHITE_KEYS) [left, right] = [Math.max(0, left - (right - WHITE_KEYS)), WHITE_KEYS];
