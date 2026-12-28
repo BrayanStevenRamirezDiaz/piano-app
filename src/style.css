@@ -1,18 +1,46 @@
 :root { color-scheme: dark; font-family: system-ui, sans-serif; }
 body { margin: 0; background: #1f1f1f; color: #efefef; }
-main { max-width: 720px; margin: 0 auto; padding: 16px; text-align: center; }
-h1 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
-.status { margin: 0 0 12px; color: #fac775; }
-.status.ok { color: #9fe1cb; }
+[hidden] { display: none !important; }
+h1 { font-size: 20px; font-weight: 500; }
+h2 { font-size: 18px; font-weight: 500; margin: 0; }
+a { color: #9fe1cb; }
+button, select, input:not([type]) { font: inherit; font-size: 14px; border-radius: 8px; border: 1px solid #878787; background: #444; color: #efefef; min-height: 36px; padding: 4px 12px; }
+button[aria-pressed='true'], button.primary { background: #9fe1cb; border-color: #9fe1cb; color: #04342c; }
+small { display: block; color: #b3b3b3; font-size: 12px; }
+.muted { color: #b3b3b3; font-size: 13px; }
+.error { color: #f09595; }
+.status { color: #fac775; font-size: 13px; }
+.status.connected { color: #9fe1cb; }
 .status.error { color: #f09595; }
-button { font: inherit; padding: 10px 20px; border-radius: 8px; border: 1px solid #878787; background: #444; color: #efefef; }
-.note { font-size: 64px; font-weight: 500; margin: 8px 0 0; line-height: 1.2; }
-.muted { color: #b3b3b3; font-size: 14px; }
-.keys { display: flex; height: 70px; gap: 1px; margin-top: 12px; }
-.key { flex: 1; min-width: 0; background: #fff; border-radius: 0 0 3px 3px; }
-.key.black { background: #000; height: 62%; }
-.key.tested { background: #9fe1cb; }
-.key.black.tested { background: #0f6e56; }
-.key.down { background: #ef9f27; }
-details { margin-top: 16px; text-align: left; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: #b3b3b3; }
+
+.page { max-width: 560px; margin: 0 auto; padding: 16px; }
+.page > button { margin-right: 8px; }
+.songs, .tracks { list-style: none; padding: 0; }
+.songs li, .tracks li { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.song { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; }
+.tracks label { flex: 1; }
+
+.practice { display: flex; flex-direction: column; height: 100dvh; background: #2c2c2c; position: relative; user-select: none; }
+.practice header, .loop, .practice footer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; }
+.practice header { flex-wrap: nowrap; }
+.practice header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.practice header .status { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.practice header button { flex: none; }
+.practice p { margin: 0; }
+.practice > p { padding: 0 8px 4px; }
+.stage { flex: 1; min-height: 0; width: 100%; touch-action: none; }
+.message { margin-right: auto !important; font-size: 14px; }
+.rotate { display: none; color: #fac775; font-size: 13px; }
+@media (orientation: portrait) {
+  .rotate { display: block; }
+  .practice header { flex-wrap: wrap; }
+}
+@media (max-height: 480px) {
+  .practice button { min-height: 30px; padding: 2px 8px; font-size: 12px; }
+  .practice header, .practice footer, .loop { padding: 3px 8px; }
+}
+
+.summary { position: absolute; inset: 0; overflow: auto; background: #2c2c2c; padding: 12px max(16px, calc(50% - 180px)); display: flex; flex-direction: column; gap: 8px; }
+.summary p { display: flex; justify-content: space-between; margin: 0; }
+.summary .big { justify-content: flex-start; font-size: 36px; font-weight: 500; color: #9fe1cb; }
+.summary button { flex: none; }
