@@ -2,12 +2,13 @@ import { connect, getChannel, isOpen, onState, setChannel, type Channel } from '
 import { DEMO } from '../../songs/demo';
 import { bestScore, deleteSong, listSongs } from '../../songs/library';
 import type { Song } from '../../songs/model';
-import { readMidi, type MidiFile } from '../../songs/parseMidi';
 import { button, h } from '../dom';
+import { songPicker, type Imported } from '../pickSong';
 
 export interface LibraryActions {
   open(song: Song): void;
-  importFile(file: MidiFile, title: string): void;
+  importFile: Imported;
+  search(): void;
 }
 
 export function showLibrary(root: HTMLElement, actions: LibraryActions): () => void {
@@ -16,18 +17,7 @@ export function showLibrary(root: HTMLElement, actions: LibraryActions): () => v
   const list = h('ul', { className: 'songs' });
   const error = h('p', { className: 'error', ariaLive: 'polite' });
 
-  const picker = h('input', { type: 'file', accept: '.mid,.midi,audio/midi,audio/x-midi', hidden: true });
-  picker.onchange = async () => {
-    const file = picker.files?.[0];
-    picker.value = '';
-    if (!file) return;
-    try {
-      actions.importFile(readMidi(await file.arrayBuffer()), file.name.replace(/\.midi?$/i, ''));
-    } catch (cause) {
-      console.error(cause);
-      error.textContent = `No pude leer "${file.name}". ¿Es un archivo MIDI (.mid)?`;
-    }
-  };
+  const picker = songPicker(actions.importFile, (message) => (error.textContent = message));
 
   const channel = h(
     'select',
@@ -74,7 +64,8 @@ export function showLibrary(root: HTMLElement, actions: LibraryActions): () => v
       status,
       connectButton,
       list,
-      button('Importar archivo .mid', () => picker.click(), 'primary'),
+      button('Importar canción', () => picker.click(), 'primary'),
+      button('Buscar por nombre', actions.search),
       picker,
       error,
       h('p', { className: 'muted' }, h('label', { htmlFor: 'channel', textContent: 'Escuchar del piano: ' }), channel),

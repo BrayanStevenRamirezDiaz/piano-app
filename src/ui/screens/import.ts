@@ -2,7 +2,7 @@ import { noteName } from '../../midi/notes';
 import { assignHands, defaultUses, MIDDLE_C, type TrackUse } from '../../songs/hands';
 import { saveSong } from '../../songs/library';
 import { bestOctaveShift } from '../../songs/model';
-import { buildSong, type MidiFile } from '../../songs/parseMidi';
+import { buildSong, type SongFile } from '../../songs/parseMidi';
 import { button, h } from '../dom';
 
 const USES: [TrackUse, string][] = [
@@ -12,8 +12,8 @@ const USES: [TrackUse, string][] = [
   ['none', 'No usar'],
 ];
 
-export function showImport(root: HTMLElement, file: MidiFile, name: string, done: () => void): () => void {
-  const uses = defaultUses(file.tracks);
+export function showImport(root: HTMLElement, file: SongFile, name: string, done: () => void): () => void {
+  const uses = [...(file.uses ?? defaultUses(file.tracks))];
   const title = h('input', { id: 'title', value: name });
   const error = h('p', { className: 'error', ariaLive: 'polite' });
 

@@ -7,9 +7,13 @@ export interface MidiTrack extends TrackSummary {
   name: string;
 }
 
-export interface MidiFile {
+/** Canción leída de un archivo, antes de decidir qué mano toca cada pista. */
+export interface SongFile {
   tracks: MidiTrack[];
   measures: number[];
+  /** Manos que el propio archivo indica; si faltan, se deducen de la altura. */
+  uses?: TrackUse[];
+  title?: string;
 }
 
 function measureStarts(midi: Midi): number[] {
@@ -24,7 +28,7 @@ function measureStarts(midi: Midi): number[] {
   return starts;
 }
 
-export function readMidi(bytes: ArrayBuffer | Uint8Array): MidiFile {
+export function readMidi(bytes: ArrayBuffer | Uint8Array): SongFile {
   const midi = new Midi(bytes);
   const tracks = midi.tracks
     // La percusión no se toca en el piano.
@@ -39,7 +43,7 @@ export function readMidi(bytes: ArrayBuffer | Uint8Array): MidiFile {
 }
 
 export function buildSong(
-  file: MidiFile,
+  file: SongFile,
   options: { id: string; title: string; uses: TrackUse[]; splitAt: number; octaveShift: number },
 ): Song {
   const notes = file.tracks
