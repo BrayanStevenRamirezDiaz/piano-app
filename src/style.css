@@ -63,7 +63,7 @@ input[type='search'] { font-size: 16px; width: 100%; }
 
 /* Práctica */
 .practice { display: flex; flex-direction: column; height: 100dvh; background: var(--bg); position: relative; user-select: none; }
-.practice .top { position: relative; z-index: 1; }
+.practice .top { position: relative; z-index: 2; }
 .practice header { display: flex; gap: 6px; align-items: center; padding: 3px 8px; }
 .practice header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .practice header button { flex: none; padding: 4px 10px; }
@@ -72,10 +72,19 @@ input[type='search'] { font-size: 16px; width: 100%; }
 /* Los paneles flotan sobre el carril, para no quitarle alto. */
 .panel { position: absolute; top: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .panel button:not([aria-pressed='true']) { background: var(--lane); }
-.loop { left: 8px; font-size: 13px; }
+/* Deja libre la zona de toque de la barra de avance. */
+.loop { top: calc(100% + 44px); left: 8px; font-size: 13px; }
 .settings { right: 8px; z-index: 1; max-width: 380px; max-height: calc(100dvh - 60px); overflow: auto; }
 .settings button { flex: 1 1 150px; justify-content: flex-start; }
-.stage { flex: 1; min-height: 0; width: 100%; touch-action: none; background: var(--lane); }
+.lane { flex: 1; min-height: 0; position: relative; }
+.stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; background: var(--lane); }
+/* Se ve delgada, pero la zona de toque mide 44 píxeles y tapa solo el borde del carril. */
+.progress { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 44px; padding: 0 12px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.progress:focus-visible { outline-offset: -2px; }
+.progress-track { position: relative; isolation: isolate; height: 10px; margin-top: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.progress-done { position: absolute; top: 0; bottom: 0; left: 0; min-width: 3px; background: var(--muted); }
+.progress-done::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 3px; background: var(--text); z-index: 1; }
+.progress-mark { position: absolute; top: 0; bottom: 0; min-width: 4px; background: var(--error); }
 .practice footer { display: flex; gap: 12px; align-items: center; padding: 4px 12px; white-space: nowrap; }
 .practice footer p { font-size: 13px; }
 .practice footer .message { margin-right: auto; font-size: 14px; font-weight: 600; }

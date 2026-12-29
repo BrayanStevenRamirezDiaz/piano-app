@@ -1,4 +1,5 @@
 import { FIRST_KEY, isBlackKey, LAST_KEY, noteName } from '../midi/notes';
+import { drawFinger } from './fallingNotes';
 import { keyBox, type View } from './layout';
 import { COLOR, font } from './theme';
 
@@ -10,9 +11,10 @@ export function drawKeyboard(
   height: number,
   colors: Map<number, string>,
   names: boolean,
+  /** Dedo sugerido para las teclas encendidas. */
+  fingers: Map<number, number>,
 ): void {
   const unit = width / (view.right - view.left);
-  ctx.font = font(12);
   ctx.textAlign = 'center';
   // Primero las blancas, para que las negras queden encima.
   for (const black of [false, true]) {
@@ -31,8 +33,11 @@ export function drawKeyboard(
       if (names && !black) {
         ctx.fillStyle = COLOR.lane;
         // El Do lleva su octava para orientarse.
+        ctx.font = font(12);
         ctx.fillText(midi % 12 === 0 ? noteName(midi) : noteName(midi).slice(0, -1), x + w / 2, top + h - 8);
       }
+      const finger = fingers.get(midi);
+      if (finger) drawFinger(ctx, finger, x + w / 2, top + h - (black ? 11 : names ? 30 : 14));
     }
   }
 }

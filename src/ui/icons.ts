@@ -28,6 +28,8 @@ const PATHS = {
   connect: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4',
   names: 'M9 18V5l10-2v12M9 18a3 2.5 0 11-6 0 3 2.5 0 016 0M19 15a3 2.5 0 11-6 0 3 2.5 0 016 0',
   keys: 'M3 5h18v14H3zM9 12v7M15 12v7M8 5v7h2V5M14 5v7h2V5',
+  listen: 'M4 17v-4a8 8 0 0116 0v4M4 14h3v6H4zM17 14h3v6h-3z',
+  fingers: 'M12 3a9 9 0 110 18 9 9 0 010-18zM10 10l2.5-2v9',
   import: 'M12 3v12M7 10l5 5 5-5M4 20h16',
   search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L20 20',
   trash: 'M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6M14 11v6',

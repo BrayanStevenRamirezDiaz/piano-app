@@ -14,6 +14,7 @@ const GAP = 6;
 const MIN_STEP = MIN_HEIGHT + GAP;
 
 export interface Bar {
+  note: Note;
   midi: number;
   hand: Hand;
   /** False si la nota no se pide: es de la otra mano o está fuera del tramo. */
@@ -116,7 +117,7 @@ export function spacing(practice: Practice, height: number) {
           if (note.start < practice.time) state = 'tocada';
         } else if (step === current && pending.has(note.midi)) state = 'ahora';
         else if (step <= current) state = 'tocada';
-        visible.push({ midi: note.midi, hand: note.hand, required: step !== undefined, state, y, h: high - low });
+        visible.push({ note, midi: note.midi, hand: note.hand, required: step !== undefined, state, y, h: high - low });
       }
       return visible.sort((a, b) => depth(a) - depth(b));
     },

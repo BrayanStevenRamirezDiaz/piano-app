@@ -1,6 +1,7 @@
 import { FIRST_KEY, isBlackKey, LAST_KEY, noteName } from '../midi/notes';
 import { keyBox, type View } from './layout';
-import { LINE, type Spacing } from './spacing';
+import type { Note } from '../songs/model';
+import { LINE, type Bar, type Spacing } from './spacing';
 import { COLOR, font, HAND_COLOR } from './theme';
 
 /** Cuánto se ve cada barra: la de ahora entera, las que vienen más suaves y las tocadas muy tenues. */
@@ -23,6 +24,20 @@ function glow(): HTMLCanvasElement {
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, 4, GLOW);
   return glowImage;
+}
+
+/** El número de dedo, en un círculo claro para que se lea sobre cualquier color. */
+export function drawFinger(ctx: CanvasRenderingContext2D, finger: number, x: number, y: number): void {
+  ctx.fillStyle = COLOR.white;
+  ctx.beginPath();
+  ctx.arc(x, y, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLOR.lane;
+  ctx.font = font(12, 600);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(finger), x, y + 0.5);
+  ctx.textBaseline = 'alphabetic';
 }
 
 /** Destello sobre la tecla acertada. `strength` va de 1 a 0 mientras se apaga. */
@@ -48,9 +63,11 @@ export function drawNotes(
   view: View,
   width: number,
   names: boolean,
-): void {
+  fingers: Map<Note, number> | null,
+): Bar[] {
   const unit = width / (view.right - view.left);
   const height = spacing.height;
+  const bars = spacing.bars();
 
   ctx.save();
   ctx.beginPath();
@@ -77,7 +94,7 @@ export function drawNotes(
 
   ctx.font = font(12, 600);
   ctx.textAlign = 'center';
-  for (const bar of spacing.bars()) {
+  for (const bar of bars) {
     const box = keyBox(bar.midi)!;
     const x = (box.x - view.left) * unit + 2;
     const w = box.width * unit - 4;
@@ -102,9 +119,16 @@ export function drawNotes(
       ctx.fillStyle = !bar.required || (black && bar.state !== 'ahora') ? COLOR.white : COLOR.lane;
       ctx.fillText(noteName(bar.midi).slice(0, -1), x + w / 2, bar.y + bar.h - 4);
     }
+    // El número va encima del nombre, y solo si la barra es alta para los dos.
+    const finger = bar.required ? fingers?.get(bar.note) : undefined;
+    if (finger && w >= 16 && bar.h >= (names ? 36 : 20)) {
+      ctx.globalAlpha = bar.state === 'tocada' ? OPACITY.tocada : 1;
+      drawFinger(ctx, finger, x + w / 2, bar.y + bar.h - (names ? 26 : 10));
+    }
   }
   ctx.restore();
 
   ctx.fillStyle = COLOR.light;
   ctx.fillRect(0, height - LINE, width, LINE);
+  return bars;
 }
