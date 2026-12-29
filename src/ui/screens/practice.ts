@@ -7,9 +7,10 @@ import { fingering } from '../../practice/fingering';
 import { soundingNotes, startingNotes } from '../../practice/listen';
 import { saveScore } from '../../songs/library';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
+import { ActiveTime, addPracticeTime, markPlayed, readGoal, saveMeasure, stars } from '../../songs/progress';
 import { button, h } from '../dom';
 import { drawFlash, drawNotes } from '../fallingNotes';
-import { icon, iconButton } from '../icons';
+import { icon, iconButton, starRow } from '../icons';
 import { drawKeyboard } from '../keyboard';
 import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
 import { progressBar } from '../progressBar';
@@ -24,6 +25,8 @@ const HANDS: [HandChoice, string, string][] = [
 const SPEEDS = [0.25, 0.5, 0.75, 1];
 /** Milisegundos que dura el color de una tecla acertada o equivocada. */
 const FLASH = 260;
+/** Segundos de práctica que se juntan antes de guardarlos. */
+const SAVE_EVERY = 5;
 
 export function showPractice(root: HTMLElement, song: Song, back: () => void): () => void {
   let hand = 0;
@@ -46,6 +49,10 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   let view: View | null = null;
   let falling: Spacing | null = null;
   let summaryShown = false;
+  const clock = new ActiveTime();
+  const goal = readGoal();
+  /** True cuando esta vuelta a la canción ya se sumó a las veces tocada. */
+  let counted = false;
   /** Teclas pulsadas y el color con que se ven. */
   const held = new Map<number, string>();
   const flashes = new Map<number, { color: string; until: number; hit: boolean }>();
@@ -67,6 +74,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     listenJump = null;
     practice = new Practice(song, HANDS[hand][0], loop);
     practice.auto = auto;
+    practice.onMeasure = (measure, clean) => void saveMeasure(song.id, measure, clean).catch(console.error);
     practice.speed = auto ? AUTO_SPEEDS[0] : SPEEDS[speed];
     summaryShown = false;
     summary.hidden = true;
@@ -268,6 +276,13 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   function press(midi: number) {
     const target = practice.pending().find((t) => t.midi === midi);
     const measure = practice.askedMeasure;
+    if (!summaryShown && !listener && !practice.paused) {
+      clock.press(performance.now() / 1000);
+      if (!counted) {
+        counted = true;
+        void markPlayed(song.id).catch(console.error);
+      }
+    }
     const result = summaryShown || listener ? 'ignored' : practice.press(midi);
     if (result === 'wrong') mistakes.set(measure!, (mistakes.get(measure!) ?? 0) + 1);
     const colors = target && HAND_COLOR[target.hand];
@@ -315,8 +330,20 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     pointers.delete(event.pointerId);
   };
 
+  /** Guarda el tiempo tocado que falta. Se puede llamar las veces que sea. */
+  function saveTime() {
+    const seconds = clock.take();
+    if (!seconds) return;
+    void addPracticeTime(seconds, new Date(), goal).catch((cause) => {
+      clock.giveBack(seconds);
+      console.error(cause);
+    });
+  }
+
   function showSummary() {
     summaryShown = true;
+    counted = false;
+    saveTime();
     showSettings(false);
     const results = practice.results();
     if (practice.savesScore) void saveScore(song.id, results.percent).catch(console.error);
@@ -324,6 +351,9 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     const worst = results.hardest[0];
     summary.replaceChildren(
       h('h2', { textContent: 'Canción terminada' }),
+      practice.savesScore
+        ? starRow(stars(results.percent), 'pop')
+        : h('p', { className: 'muted', textContent: 'Las estrellas se ganan con las dos manos, sin repetir ni saltar.' }),
       h('p', { className: 'big', textContent: `${results.percent}%` }),
       h('p', { className: 'muted', textContent: `notas acertadas a la primera, ${results.errors} errores` }),
       ...(practice.jumped ? [h('p', { className: 'muted', textContent: 'Saltaste compases: este puntaje no se guarda.' })] : []),
@@ -420,6 +450,8 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
       }
       if (listener.finished) stopListening();
     } else practice.advance(seconds);
+    clock.tick(seconds, now / 1000, !listener && !summaryShown && !practice.paused && !practice.finished);
+    if (clock.pending >= SAVE_EVERY) saveTime();
     const { time, measure } = shown();
     progress.update(Math.max(time, song.measures[measure]), measure, mistakes);
     showSpeed();
@@ -481,7 +513,9 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   const stopKeyboard = listenComputerKeyboard(tap, lift);
   // Con la pestaña oculta no queda nada sonando.
   const hush = () => {
-    if (document.visibilityState === 'hidden') sound.stopAll();
+    if (document.visibilityState !== 'hidden') return;
+    sound.stopAll();
+    saveTime();
   };
   document.addEventListener('visibilitychange', hush);
 
@@ -503,6 +537,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
 
   return () => {
     closed = true;
+    saveTime();
     cancelAnimationFrame(frame);
     stopNotes();
     stopState();

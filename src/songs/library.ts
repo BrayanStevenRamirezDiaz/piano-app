@@ -12,6 +12,7 @@ export const saveSong = (song: Song) => set(`song:${song.id}`, song);
 export async function deleteSong(id: string) {
   await del(`song:${id}`);
   await del(`best:${id}`);
+  await del(`progress:${id}`);
 }
 
 /** Mejor porcentaje de notas acertadas a la primera, con las dos manos. */

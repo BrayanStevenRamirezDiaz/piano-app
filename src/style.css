@@ -48,7 +48,29 @@ small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; 
 .songs li, .tracks li { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .song { flex: 1; min-width: 0; justify-content: flex-start; gap: 12px; text-align: left; padding: 8px 12px 8px 8px; }
 .song-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.song-score { color: var(--light); font-weight: 600; }
+.page.loading { visibility: hidden; }
+.today { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--panel); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+.today p { margin: 0; }
+.today-text { flex: 1; min-width: 150px; }
+.today-time { font-size: 17px; font-weight: 600; }
+.today select { background: var(--lane); }
+.ring { width: 56px; height: 56px; flex: none; fill: none; stroke-width: 6; transform: rotate(-90deg); }
+.ring-back { stroke: var(--line); }
+.ring-done { stroke: var(--light); stroke-linecap: round; }
+.ring.met .ring-done { stroke: var(--left); }
+.resume { width: 100%; justify-content: flex-start; text-align: left; margin-top: 4px; }
+.primary small { color: inherit; }
+.stars { display: inline-flex; gap: 2px; flex: none; color: var(--muted); }
+.stars .on { color: var(--warning); fill: currentColor; }
+.song-name .stars { display: flex; margin: 2px 0; }
+.song-name .stars .icon { width: 16px; height: 16px; }
+.summary .stars .icon { width: 40px; height: 40px; stroke-width: 1.5; }
+@media (prefers-reduced-motion: no-preference) {
+  .stars.pop .on { animation: star 0.45s ease-out backwards; }
+  .stars.pop .on:nth-child(2) { animation-delay: 0.3s; }
+  .stars.pop .on:nth-child(3) { animation-delay: 0.6s; }
+}
+@keyframes star { from { opacity: 0; transform: scale(0.2) rotate(-60deg); } 70% { transform: scale(1.25); } }
 .cover { width: 56px; height: 56px; flex: none; }
 .songs button.remove { background: none; border-color: transparent; color: var(--muted); padding: 0; }
 .tracks li { background: var(--panel); border-radius: 12px; padding: 8px 8px 8px 12px; }

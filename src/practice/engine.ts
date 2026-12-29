@@ -51,6 +51,10 @@ export class Practice {
   auto = false;
   /** Con saltos, el puntaje no vale para guardarlo. */
   jumped = false;
+  /** Avisa de cada compás tocado: limpio al terminarlo, o no limpio al primer error. */
+  onMeasure?: (measure: number, clean: boolean) => void;
+  /** True si el compás por el que se va ya tuvo un error. */
+  private dirty = false;
   private readonly steps: Step[] = [];
   private readonly stepByNote = new Map<Note, number>();
   private readonly start: number;
@@ -114,6 +118,7 @@ export class Practice {
     this.index = next < 0 ? this.steps.length : next;
     this.done.clear();
     this.stepErrors = 0;
+    this.dirty = false;
     this.finished = false;
     this.jumped = true;
     // Volver al principio del tramo empieza una vuelta nueva; saltar a otro sitio la anula.
@@ -176,6 +181,7 @@ export class Practice {
     if (this.auto && this.lapComplete && this.steps.length) this.speed = nextSpeed(this.speed, this.lapErrors);
     this.lapErrors = 0;
     this.lapComplete = true;
+    this.dirty = false;
     this.index = 0;
     this.from = this.start;
     this.time = this.start - LEAD_IN;
@@ -199,6 +205,8 @@ export class Practice {
     this.lapErrors++;
     this.stepErrors++;
     this.measureErrors.set(step.measure, (this.measureErrors.get(step.measure) ?? 0) + 1);
+    if (!this.dirty) this.onMeasure?.(step.measure, false);
+    this.dirty = true;
     return 'wrong';
   }
 
@@ -220,6 +228,16 @@ export class Practice {
     this.index++;
     this.stepErrors = 0;
     this.done.clear();
+    if (this.steps[this.index]?.measure === step.measure) return;
+    if (!this.dirty && this.wholeMeasure(step.measure)) this.onMeasure?.(step.measure, true);
+    this.dirty = false;
+  }
+
+  /** True si se piden todas las notas del compás: con una sola mano puede faltar la otra. */
+  private wholeMeasure(measure: number): boolean {
+    return this.song.notes.every(
+      (n) => !onKeyboard(n.midi) || measureAt(this.song, n.start) !== measure || this.required(n),
+    );
   }
 
   results() {

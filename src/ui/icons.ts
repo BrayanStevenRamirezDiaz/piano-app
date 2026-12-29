@@ -30,6 +30,7 @@ const PATHS = {
   keys: 'M3 5h18v14H3zM9 12v7M15 12v7M8 5v7h2V5M14 5v7h2V5',
   listen: 'M4 17v-4a8 8 0 0116 0v4M4 14h3v6H4zM17 14h3v6h-3z',
   fingers: 'M12 3a9 9 0 110 18 9 9 0 010-18zM10 10l2.5-2v9',
+  star: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z',
   import: 'M12 3v12M7 10l5 5 5-5M4 20h16',
   search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L20 20',
   trash: 'M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6M14 11v6',
@@ -43,5 +44,16 @@ export const icon = (name: IconName) =>
 export function iconButton(name: IconName, label: string, onclick: () => void, text = '', className = '') {
   const element = h('button', { type: 'button', ariaLabel: label, title: label, onclick, className });
   element.append(icon(name), text && h('span', { textContent: text }));
+  return element;
+}
+
+/** Tres estrellas, con `count` encendidas. */
+export function starRow(count: number, className = '') {
+  const element = h('span', { className: `stars ${className}`, role: 'img', ariaLabel: `${count} de 3 estrellas` });
+  for (let i = 0; i < 3; i++) {
+    const star = icon('star');
+    if (i < count) star.classList.add('on');
+    element.append(star);
+  }
   return element;
 }
