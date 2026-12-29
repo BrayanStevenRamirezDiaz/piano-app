@@ -1,5 +1,6 @@
 import { registerSW } from 'virtual:pwa-register';
 import './style.css';
+import { sound } from './audio/sound';
 import { autoConnect } from './midi/connection';
 import type { Song } from './songs/model';
 import type { SongFile } from './songs/parseMidi';
@@ -20,6 +21,7 @@ const home = () => go('');
 
 const openSong = (chosen: Song) => {
   song = chosen;
+  sound.unlock(); // Con este toque el audio queda listo y la primera tecla no llega tarde.
   if (matchMedia('(pointer: coarse)').matches) void enterFullscreen();
   go('practicar');
 };

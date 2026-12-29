@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { createSound, echoes } from '../src/audio/sound';
+import { createSound, echoes, VOICE_PEAK } from '../src/audio/sound';
 
 /** Un audio de mentira que solo anota qué osciladores siguen sonando. */
 function fake() {
   const oscillators: { stopAt: number }[] = [];
   let contexts = 0;
-  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {} });
+  /** El primer volumen que se crea es el general. */
+  const gains: { value: number }[] = [];
+  let compressors = 0;
+  const param = () => ({ value: 0, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime(target: number) { this.value = target; }, cancelScheduledValues() {}, cancelAndHoldAtTime() {} });
   const node = () => ({ connect: (next: unknown) => next, disconnect() {} });
   const make = () => {
     contexts++;
@@ -14,8 +17,16 @@ function fake() {
       state: 'running',
       destination: node(),
       resume: async () => {},
-      createGain: () => ({ ...node(), gain: param() }),
-      createDynamicsCompressor: node,
+      createGain() {
+        const gain = param();
+        gains.push(gain);
+        return { ...node(), gain };
+      },
+      createDynamicsCompressor() {
+        compressors++;
+        return node();
+      },
+      createBiquadFilter: () => ({ ...node(), type: '', frequency: param(), Q: param() }),
       createPeriodicWave: () => ({}),
       createOscillator() {
         const oscillator = {
@@ -33,7 +44,7 @@ function fake() {
       },
     } as unknown as AudioContext;
   };
-  return { make, oscillators, contexts: () => contexts };
+  return { make, oscillators, gains, contexts: () => contexts, compressors: () => compressors };
 }
 
 describe('sonido', () => {
@@ -58,6 +69,19 @@ describe('sonido', () => {
     expect(audio.oscillators[1].stopAt).toBeLessThan(1);
     sound.stopAll();
     for (const oscillator of audio.oscillators) expect(oscillator.stopAt).toBeLessThan(1);
+  });
+
+  it('con muchas notas a la vez la suma no puede saturar, y sin compresor', () => {
+    const audio = fake();
+    const sound = createSound(audio.make);
+    sound.press(60);
+    expect(audio.gains[0].value).toBe(1); // una nota sola suena a todo su volumen
+    for (let midi = 61; midi < 72; midi++) sound.press(midi);
+    expect(audio.gains[0].value * VOICE_PEAK * 12).toBeLessThanOrEqual(1);
+    sound.stopAll();
+    sound.press(60);
+    expect(audio.gains[0].value).toBe(1);
+    expect(audio.compressors()).toBe(0);
   });
 
   it('las teclas de la pantalla suenan solo sin piano', () => {

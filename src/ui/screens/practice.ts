@@ -413,7 +413,9 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     if (listener) {
       const from = listener.time;
       listener.advance(seconds);
-      for (const note of startingNotes(song.notes, from, listener.time, listener.range)) {
+      // Se manda a sonar un poco antes, para que se oiga cuando la nota llega a la línea.
+      const lead = sound.latency() * listener.speed;
+      for (const note of startingNotes(song.notes, from + lead, listener.time + lead, listener.range)) {
         sound.play(note.midi, note.duration / listener.speed);
       }
       if (listener.finished) stopListening();
