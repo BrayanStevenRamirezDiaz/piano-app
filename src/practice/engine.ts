@@ -1,4 +1,4 @@
-import { measureAt, onKeyboard, songEnd, type Hand, type Song } from '../songs/model';
+import { measureAt, onKeyboard, songEnd, type Hand, type Note, type Song } from '../songs/model';
 
 export type HandChoice = 'both' | Hand;
 export interface Loop {
@@ -38,6 +38,7 @@ export class Practice {
   hits = 0;
   finished = false;
   private readonly steps: Step[] = [];
+  private readonly stepByNote = new Map<Note, number>();
   private readonly start: number;
   private readonly end: number;
   private index = 0;
@@ -64,12 +65,28 @@ export class Practice {
         this.steps.push(step);
       }
       if (!step.notes.some((n) => n.midi === note.midi)) step.notes.push({ midi: note.midi, hand: note.hand });
+      this.stepByNote.set(note, this.steps.length - 1);
     }
     this.time = this.start - LEAD_IN;
   }
 
   required(note: { midi: number; hand: Hand }): boolean {
     return onKeyboard(note.midi) && (this.hand === 'both' || note.hand === this.hand);
+  }
+
+  /** Segundo de cada paso, en orden. */
+  get stepTimes(): number[] {
+    return this.steps.map((step) => step.time);
+  }
+
+  /** Índice del paso que se está pidiendo; si ya no quedan, es la cantidad de pasos. */
+  get currentStep(): number {
+    return this.index;
+  }
+
+  /** Paso al que pertenece una nota de la canción, o undefined si no se pide. */
+  stepOf(note: Note): number | undefined {
+    return this.stepByNote.get(note);
   }
 
   /** Notas que faltan por tocar en el paso actual. */
