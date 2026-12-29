@@ -37,6 +37,8 @@ export class Practice {
   errors = 0;
   hits = 0;
   finished = false;
+  /** En pausa la canción se congela y no se cuentan las pulsaciones. */
+  paused = false;
   private readonly steps: Step[] = [];
   private readonly stepByNote = new Map<Note, number>();
   private readonly start: number;
@@ -101,7 +103,7 @@ export class Practice {
   }
 
   advance(seconds: number): void {
-    if (this.finished) return;
+    if (this.finished || this.paused) return;
     const step = this.steps[this.index];
     const next = this.time + seconds * this.speed;
     if (step) {
@@ -120,7 +122,7 @@ export class Practice {
 
   press(midi: number): PressResult {
     const step = this.steps[this.index];
-    if (this.finished || !step) return 'ignored';
+    if (this.finished || this.paused || !step) return 'ignored';
 
     if (step.notes.some((n) => n.midi === midi)) {
       if (this.done.has(midi)) return 'ignored';

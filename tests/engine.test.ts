@@ -83,6 +83,21 @@ describe('modo de espera', () => {
     expect(p.time).toBeCloseTo(0.5);
   });
 
+  it('en pausa no avanza ni cuenta pulsaciones, y luego sigue', () => {
+    const p = new Practice(song([note(60, 1)]));
+    p.advance(1);
+    p.paused = true;
+    p.advance(10);
+    expect(p.time).toBeCloseTo(-0.5);
+    run(p);
+    expect(p.press(61)).toBe('ignored');
+    expect(p.press(60)).toBe('ignored');
+    expect([p.hits, p.errors]).toEqual([0, 0]);
+    p.paused = false;
+    run(p);
+    expect(p.press(60)).toBe('hit');
+  });
+
   it('termina y resume aciertos y compases difíciles', () => {
     const p = new Practice(song([note(60, 0), note(48, 2, 'left')], [0, 2]));
     run(p);
