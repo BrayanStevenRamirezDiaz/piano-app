@@ -12,15 +12,16 @@ export default defineConfig({
       includeAssets: ['icon-192.png'],
       // Sin redirección a index.html, para que prueba.html siga abriendo.
       // share-target.js recibe los archivos enviados con "Compartir".
-      workbox: { navigateFallback: null, importScripts: ['share-target.js'] },
+      // woff2: la letra, para que también se vea sin internet.
+      workbox: { navigateFallback: null, importScripts: ['share-target.js'], globPatterns: ['**/*.{js,css,html,woff2}'] },
       manifest: {
         name: 'Piano app',
         short_name: 'Piano',
         description: 'Practicar piano con un teclado MIDI',
         lang: 'es',
         display: 'fullscreen',
-        background_color: '#1f1f1f',
-        theme_color: '#1f1f1f',
+        background_color: '#0f2236',
+        theme_color: '#0f2236',
         share_target: {
           action: './compartir',
           method: 'POST',

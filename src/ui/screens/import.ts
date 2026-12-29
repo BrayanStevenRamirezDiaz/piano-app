@@ -20,11 +20,11 @@ export function showImport(root: HTMLElement, file: SongFile, name: string, done
   const split = h('select', { id: 'split', onchange: () => update() });
   for (let midi = 48; midi <= 72; midi++) split.append(h('option', { value: String(midi), textContent: noteName(midi) }));
   split.value = String(MIDDLE_C);
-  const splitRow = h('p', {}, h('label', { htmlFor: 'split', textContent: 'La mano derecha empieza en ' }), split);
+  const splitRow = h('p', { className: 'field' }, h('label', { htmlFor: 'split', textContent: 'La mano derecha empieza en ' }), split);
 
   const shiftBox = h('input', { type: 'checkbox', id: 'shift', checked: true });
   const shiftText = h('label', { htmlFor: 'shift' });
-  const shiftRow = h('p', {}, shiftBox, ' ', shiftText);
+  const shiftRow = h('p', { className: 'field' }, shiftBox, shiftText);
   let shift = 0;
 
   function update() {
@@ -74,12 +74,11 @@ export function showImport(root: HTMLElement, file: SongFile, name: string, done
       'main',
       { className: 'page' },
       h('h1', { textContent: 'Importar canción' }),
-      h('p', {}, h('label', { htmlFor: 'title', textContent: 'Nombre ' }), title),
+      h('p', { className: 'field' }, h('label', { htmlFor: 'title', textContent: 'Nombre' }), title),
       h('ul', { className: 'tracks' }, ...tracks),
       splitRow,
       shiftRow,
-      button('Guardar', () => void save(), 'primary'),
-      button('Cancelar', done),
+      h('div', { className: 'actions' }, button('Guardar', () => void save(), 'primary'), button('Cancelar', done)),
       error,
     ),
   );

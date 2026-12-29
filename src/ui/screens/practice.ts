@@ -5,18 +5,21 @@ import { Practice, type HandChoice, type Loop } from '../../practice/engine';
 import { saveScore } from '../../songs/library';
 import { onKeyboard, type Song } from '../../songs/model';
 import { button, h } from '../dom';
-import { drawNotes } from '../fallingNotes';
+import { drawFlash, drawNotes } from '../fallingNotes';
+import { icon, iconButton } from '../icons';
 import { drawKeyboard } from '../keyboard';
 import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
 import { spacing, type Spacing } from '../spacing';
-import { HAND_COLOR } from '../theme';
+import { COLOR, HAND_COLOR } from '../theme';
 
-const HANDS: [HandChoice, string][] = [
-  ['both', 'Ambas manos'],
-  ['right', 'Solo derecha'],
-  ['left', 'Solo izquierda'],
+const HANDS: [HandChoice, string, string][] = [
+  ['both', 'Ambas manos', 'Ambas'],
+  ['right', 'Solo derecha', 'Derecha'],
+  ['left', 'Solo izquierda', 'Izquierda'],
 ];
 const SPEEDS = [0.25, 0.5, 0.75, 1];
+/** Milisegundos que dura el color de una tecla acertada o equivocada. */
+const FLASH = 260;
 
 export function showPractice(root: HTMLElement, song: Song, back: () => void): () => void {
   let hand = 0;
@@ -28,14 +31,16 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   let view: View | null = null;
   let falling: Spacing | null = null;
   let summaryShown = false;
-  const held = new Set<number>();
-  const flashes = new Map<number, { color: string; until: number }>();
+  /** Teclas pulsadas y el color con que se ven. */
+  const held = new Map<number, string>();
+  const flashes = new Map<number, { color: string; until: number; hit: boolean }>();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const lastMeasure = song.measures.length - 1;
 
   const canvas = h('canvas', { className: 'stage', role: 'img', ariaLabel: 'Notas que caen sobre el teclado' });
   const message = h('p', { className: 'message', ariaLive: 'polite' });
   const score = h('p', { className: 'muted' });
-  const status = h('span', { className: 'status' });
+  const status = h('p', { className: 'status', role: 'status' });
   const summary = h('div', { className: 'summary', hidden: true });
 
   function restart() {
@@ -43,27 +48,44 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     practice.speed = SPEEDS[speed];
     summaryShown = false;
     summary.hidden = true;
+    showPause();
   }
 
-  const handButton = button(HANDS[hand][1], () => {
-    hand = (hand + 1) % HANDS.length;
-    handButton.textContent = HANDS[hand][1];
-    restart();
-  });
-  const speedLabel = () => `Velocidad ${SPEEDS[speed] * 100}%`;
-  const speedButton = button(speedLabel(), () => {
-    speed = (speed + 1) % SPEEDS.length;
-    speedButton.textContent = speedLabel();
-    practice.speed = SPEEDS[speed];
-  });
+  /** Cambia lo que se ve en un botón con icono y texto. */
+  const relabel = (target: HTMLButtonElement, label: string, text: string) => {
+    target.ariaLabel = target.title = label;
+    target.querySelector('span')!.textContent = text;
+  };
 
-  const sizeLabel = () => `Teclas ${KEY_SIZES[size].label}`;
-  const sizeButton = button(sizeLabel(), () => {
+  const pauseButton = iconButton('pause', 'Pausa', () => {
+    practice.paused = !practice.paused;
+    showPause();
+  });
+  function showPause() {
+    pauseButton.ariaLabel = pauseButton.title = practice.paused ? 'Seguir' : 'Pausa';
+    pauseButton.ariaPressed = String(practice.paused);
+    pauseButton.replaceChildren(icon(practice.paused ? 'play' : 'pause'));
+  }
+
+  const handButton = iconButton('hands', HANDS[hand][1], () => {
+    hand = (hand + 1) % HANDS.length;
+    relabel(handButton, HANDS[hand][1], HANDS[hand][2]);
+    restart();
+  }, HANDS[hand][2]);
+  const speedText = () => `${SPEEDS[speed] * 100}%`;
+  const speedButton = iconButton('speed', `Velocidad ${speedText()}`, () => {
+    speed = (speed + 1) % SPEEDS.length;
+    relabel(speedButton, `Velocidad ${speedText()}`, speedText());
+    practice.speed = SPEEDS[speed];
+  }, speedText());
+
+  const sizeText = () => `Teclas ${KEY_SIZES[size].label}`;
+  const sizeButton = iconButton('keys', sizeText(), () => {
     size = (size + 1) % KEY_SIZES.length;
-    sizeButton.textContent = sizeLabel();
+    relabel(sizeButton, sizeText(), sizeText());
     localStorage.setItem('piano.keySize', KEY_SIZES[size].id);
     view = null; // Salta al nuevo acercamiento sin animarlo.
-  });
+  }, sizeText());
 
   const fromLabel = h('span');
   const toLabel = h('span');
@@ -75,16 +97,16 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   };
   const loopPanel = h(
     'div',
-    { className: 'loop', hidden: true },
+    { className: 'panel loop', hidden: true },
     button('−', move('from', -1)), fromLabel, button('+', move('from', 1)),
     button('−', move('to', -1)), toLabel, button('+', move('to', 1)),
   );
-  const loopButton = button('Repetir tramo', () => {
+  const loopButton = iconButton('repeat', 'Repetir tramo', () => {
     if (loop) return setLoop(null);
     const current = song.measures.filter((start) => start <= practice.time).length - 1;
     const from = Math.max(0, current);
     setLoop({ from, to: Math.min(lastMeasure, from + 1) });
-  });
+  }, 'Repetir');
 
   function setLoop(next: Loop | null) {
     loop = next;
@@ -97,39 +119,62 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     restart();
   }
 
-  const namesButton = button('Do Re Mi', () => {
+  const namesButton = iconButton('names', 'Nombres de las notas', () => {
     names = !names;
     namesButton.ariaPressed = String(names);
     localStorage.setItem('piano.names', names ? 'on' : 'off');
-  });
+  }, 'Do Re Mi');
   namesButton.ariaPressed = String(names);
   loopButton.ariaPressed = 'false';
 
-  const fullscreen = button('⛶', () => {
+  const fullscreen = iconButton('fullscreen', 'Pantalla completa', () => {
+    showSettings(false);
     if (document.fullscreenElement) void document.exitFullscreen();
     else void enterFullscreen();
-  });
-  fullscreen.ariaLabel = 'Pantalla completa';
-  const restartButton = button('↺', restart);
-  restartButton.ariaLabel = 'Reiniciar';
-  const connectButton = button('Conectar', () => void connect());
+  }, 'Pantalla completa');
+  const restartButton = iconButton('restart', 'Reiniciar', () => {
+    showSettings(false);
+    restart();
+  }, 'Reiniciar');
+  const connectButton = iconButton('connect', 'Conectar piano', () => {
+    showSettings(false);
+    void connect();
+  }, 'Conectar piano');
+
+  const settings = h(
+    'div',
+    { className: 'panel settings', id: 'settings', hidden: true },
+    sizeButton,
+    namesButton,
+    restartButton,
+    fullscreen,
+    connectButton,
+  );
+  const settingsButton = iconButton('settings', 'Ajustes', () => showSettings(settings.hidden === true));
+  settingsButton.setAttribute('aria-controls', 'settings');
+  function showSettings(open: boolean) {
+    settings.hidden = !open;
+    settingsButton.ariaExpanded = String(open);
+  }
+  showSettings(false);
 
   function press(midi: number) {
-    if (summaryShown) return;
-    const result = practice.press(midi);
+    const target = practice.pending().find((t) => t.midi === midi);
+    const result = summaryShown ? 'ignored' : practice.press(midi);
+    const colors = target && HAND_COLOR[target.hand];
+    held.set(midi, result === 'wrong' ? COLOR.error : (colors?.shade ?? COLOR.muted));
     if (result === 'hit' || result === 'wrong') {
-      flashes.set(midi, { color: result === 'hit' ? '#97c459' : '#e24b4a', until: performance.now() + 260 });
+      const color = result === 'hit' ? colors!.color : COLOR.error;
+      flashes.set(midi, { color, until: performance.now() + FLASH, hit: result === 'hit' });
     }
   }
-  const pressHeld = (midi: number) => {
-    held.add(midi);
-    press(midi);
-  };
 
   // Tocar las teclas dibujadas hace de piano simulado.
   const pointers = new Map<number, number>();
   const keyboardHeight = () => Math.min(KEY_SIZES[size].max, canvas.clientHeight * KEY_SIZES[size].share);
   canvas.onpointerdown = (event) => {
+    // Con los ajustes abiertos, tocar fuera solo los cierra.
+    if (!settings.hidden) return showSettings(false);
     const box = canvas.getBoundingClientRect();
     const top = box.height - keyboardHeight();
     const y = event.clientY - box.top;
@@ -138,7 +183,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     const midi = keyAt(x, (y - top) / keyboardHeight());
     if (midi === null) return;
     pointers.set(event.pointerId, midi);
-    pressHeld(midi);
+    press(midi);
   };
   canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = (event) => {
     const midi = pointers.get(event.pointerId);
@@ -148,6 +193,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
 
   function showSummary() {
     summaryShown = true;
+    showSettings(false);
     const results = practice.results();
     if (hand === 0) void saveScore(song.id, results.percent).catch(console.error);
     const line = (label: string, value: string) => h('p', {}, h('span', { textContent: label }), h('strong', { textContent: value }));
@@ -173,7 +219,8 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   function updateText() {
     const pending = practice.pending();
     const list = pending.map((t) => `${noteName(t.midi).slice(0, -1)} (${HAND_COLOR[t.hand].name})`).join(' y ');
-    const text = pending.length ? `${practice.waiting ? 'Esperando' : 'Sigue'}: ${list}` : '';
+    const next = pending.length ? `${practice.waiting ? 'Esperando' : 'Sigue'}: ${list}` : '';
+    const text = practice.paused ? 'En pausa' : next;
     if (message.textContent !== text) message.textContent = text;
     message.dataset.midi = practice.waiting ? pending.map((t) => t.midi).join(',') : '';
     const total = `${practice.hits} aciertos, ${practice.errors} errores`;
@@ -204,8 +251,8 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     ctx.clearRect(0, 0, width, height);
 
     const colors = new Map<number, string>();
-    for (const target of practice.pending()) colors.set(target.midi, HAND_COLOR[target.hand].light);
-    for (const midi of held) colors.set(midi, '#ef9f27');
+    for (const target of practice.pending()) colors.set(target.midi, HAND_COLOR[target.hand].color);
+    for (const [midi, color] of held) colors.set(midi, color);
     for (const [midi, flash] of flashes) {
       if (flash.until < now) flashes.delete(midi);
       else colors.set(midi, flash.color);
@@ -214,6 +261,11 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     // Solo se recalcula al empezar otra práctica o al cambiar el alto del carril.
     if (falling?.practice !== practice || falling.height !== lane) falling = spacing(practice, lane);
     drawNotes(ctx, falling, view!, width, names);
+    if (!calm.matches) {
+      for (const [midi, flash] of flashes) {
+        if (flash.hit) drawFlash(ctx, view!, width, lane, midi, Math.min(1, (flash.until - now) / FLASH));
+      }
+    }
     drawKeyboard(ctx, view!, width, lane, height - lane, colors, names);
   }
 
@@ -236,25 +288,26 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
       'div',
       { className: 'practice' },
       h(
-        'header',
-        {},
-        button('←', back),
-        h('strong', { textContent: song.title }),
-        status,
-        connectButton,
-        handButton,
-        speedButton,
-        loopButton,
-        namesButton,
-        sizeButton,
-        restartButton,
-        fullscreen,
+        'div',
+        { className: 'top' },
+        h(
+          'header',
+          {},
+          iconButton('back', 'Volver', back),
+          h('strong', { textContent: song.title }),
+          pauseButton,
+          handButton,
+          speedButton,
+          loopButton,
+          settingsButton,
+        ),
+        loopPanel,
+        settings,
       ),
-      loopPanel,
       h('p', { className: 'rotate', textContent: 'Gira el celular para ver las teclas más grandes.' }),
       skipped > 0 && h('p', { className: 'muted', textContent: `${skipped} notas quedan fuera del teclado y no se piden.` }),
       canvas,
-      h('footer', {}, message, score),
+      h('footer', {}, message, status, score),
       summary,
     ),
   );
@@ -262,18 +315,19 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   frame = requestAnimationFrame(tick);
 
   const stopNotes = onNote((event) => {
-    if (event.type === 'on') pressHeld(event.midi);
+    if (event.type === 'on') press(event.midi);
     else held.delete(event.midi);
   });
   const stopState = onState((state) => {
-    // Aquí hay poco sitio: con el piano conectado basta una palabra.
-    status.textContent = state.kind === 'connected' ? '● Conectado' : state.kind === 'idle' ? 'Sin piano' : state.text;
+    // Solo se avisa cuando algo no va bien con el piano.
+    status.hidden = state.kind === 'connected';
+    status.textContent = state.kind === 'idle' ? 'Sin piano conectado' : state.text;
     status.title = state.text;
     status.className = `status ${state.kind}`;
     connectButton.hidden = isOpen(state);
     if (state.kind === 'empty') held.clear();
   });
-  const stopKeyboard = listenComputerKeyboard(pressHeld, (midi) => held.delete(midi));
+  const stopKeyboard = listenComputerKeyboard(press, (midi) => held.delete(midi));
 
   // Pantalla siempre encendida mientras se practica.
   let lock: WakeLockSentinel | null = null;

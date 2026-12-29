@@ -1,6 +1,24 @@
+/** Colores y letra del dibujo. Son los mismos que las variables de `style.css`: cambia los dos a la vez. */
 import type { Hand } from '../songs/model';
 
-export const HAND_COLOR: Record<Hand, { light: string; dark: string; text: string; name: string }> = {
-  right: { light: '#5dcaa5', dark: '#1d9e75', text: '#04342c', name: 'derecha' },
-  left: { light: '#f0997b', dark: '#d85a30', text: '#4a1b0c', name: 'izquierda' },
+export const COLOR = {
+  lane: '#0a1828',
+  panel: '#17304a',
+  muted: '#8fb2cf',
+  /** La línea de luz. */
+  light: '#bdf3ff',
+  error: '#e5484d',
+  /** Tecla blanca. */
+  key: '#e9f2f8',
+  /** Barra de una nota que no se pide. */
+  off: '#3d5876',
+  white: '#ffffff',
 };
+
+/** `shade`: tono para las teclas negras y las pulsadas. `radius`: la izquierda va con esquinas rectas. */
+export const HAND_COLOR: Record<Hand, { color: string; shade: string; radius: number; name: string }> = {
+  right: { color: '#3fd0ff', shade: '#1f9fd0', radius: 9, name: 'derecha' },
+  left: { color: '#5fe3a1', shade: '#35b377', radius: 0, name: 'izquierda' },
+};
+
+export const font = (size: number, weight = 400) => `${weight} ${size}px 'Lexend Variable', system-ui, sans-serif`;

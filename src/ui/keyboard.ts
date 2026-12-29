@@ -1,5 +1,6 @@
 import { FIRST_KEY, isBlackKey, LAST_KEY, noteName } from '../midi/notes';
 import { keyBox, type View } from './layout';
+import { COLOR, font } from './theme';
 
 export function drawKeyboard(
   ctx: CanvasRenderingContext2D,
@@ -11,7 +12,7 @@ export function drawKeyboard(
   names: boolean,
 ): void {
   const unit = width / (view.right - view.left);
-  ctx.font = '12px system-ui, sans-serif';
+  ctx.font = font(12);
   ctx.textAlign = 'center';
   // Primero las blancas, para que las negras queden encima.
   for (const black of [false, true]) {
@@ -23,12 +24,12 @@ export function drawKeyboard(
       if (x + w < 0 || x > width) continue;
       const h = black ? height * 0.62 : height;
       const color = colors.get(midi);
-      ctx.fillStyle = color ?? (black ? '#2c2c2c' : '#fff');
+      ctx.fillStyle = color ?? (black ? COLOR.lane : COLOR.key);
       ctx.fillRect(x, top, w, h);
-      ctx.strokeStyle = black ? '#000' : '#878787';
+      ctx.strokeStyle = black ? COLOR.lane : COLOR.muted;
       ctx.strokeRect(x + 0.5, top + 0.5, w - 1, h - 1);
       if (names && !black) {
-        ctx.fillStyle = '#444';
+        ctx.fillStyle = COLOR.lane;
         // El Do lleva su octava para orientarse.
         ctx.fillText(midi % 12 === 0 ? noteName(midi) : noteName(midi).slice(0, -1), x + w / 2, top + h - 8);
       }

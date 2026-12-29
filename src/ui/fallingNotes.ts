@@ -1,10 +1,46 @@
-import { isBlackKey, noteName } from '../midi/notes';
+import { FIRST_KEY, isBlackKey, LAST_KEY, noteName } from '../midi/notes';
 import { keyBox, type View } from './layout';
 import { LINE, type Spacing } from './spacing';
-import { HAND_COLOR } from './theme';
+import { COLOR, font, HAND_COLOR } from './theme';
 
 /** Cuánto se ve cada barra: la de ahora entera, las que vienen más suaves y las tocadas muy tenues. */
 const OPACITY = { ahora: 1, viene: 0.65, tocada: 0.2 };
+/** Alto del resplandor sobre la línea de luz. */
+const GLOW = 24;
+
+let glowImage: HTMLCanvasElement | null = null;
+
+/** El resplandor se prepara una sola vez y después solo se estira. */
+function glow(): HTMLCanvasElement {
+  if (glowImage) return glowImage;
+  glowImage = document.createElement('canvas');
+  glowImage.width = 4;
+  glowImage.height = GLOW;
+  const ctx = glowImage.getContext('2d')!;
+  const fade = ctx.createLinearGradient(0, 0, 0, GLOW);
+  fade.addColorStop(0, `${COLOR.light}00`);
+  fade.addColorStop(1, `${COLOR.light}66`);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 4, GLOW);
+  return glowImage;
+}
+
+/** Destello sobre la tecla acertada. `strength` va de 1 a 0 mientras se apaga. */
+export function drawFlash(
+  ctx: CanvasRenderingContext2D,
+  view: View,
+  width: number,
+  height: number,
+  midi: number,
+  strength: number,
+): void {
+  const unit = width / (view.right - view.left);
+  const box = keyBox(midi);
+  if (!box) return;
+  ctx.globalAlpha = strength;
+  ctx.drawImage(glow(), (box.x - view.left) * unit, height - LINE - GLOW * 2, box.width * unit, GLOW * 2);
+  ctx.globalAlpha = 1;
+}
 
 export function drawNotes(
   ctx: CanvasRenderingContext2D,
@@ -20,42 +56,55 @@ export function drawNotes(
   ctx.beginPath();
   ctx.rect(0, 0, width, height);
   ctx.clip();
+  ctx.fillStyle = COLOR.lane;
+  ctx.fillRect(0, 0, width, height);
 
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  for (const line of spacing.measureLines()) {
-    ctx.fillStyle = '#444';
-    ctx.fillRect(0, line.y, width, 1);
-    ctx.fillStyle = '#878787';
-    ctx.fillText(String(line.number), 4, line.y - 3);
+  // Una guía tenue en cada Do, para ubicar las octavas.
+  ctx.fillStyle = COLOR.panel;
+  for (let midi = FIRST_KEY; midi <= LAST_KEY; midi += 12) {
+    ctx.fillRect(Math.round((keyBox(midi)!.x - view.left) * unit), 0, 1, height);
   }
 
+  ctx.font = font(12);
+  ctx.textAlign = 'left';
+  for (const line of spacing.measureLines()) {
+    ctx.fillStyle = COLOR.panel;
+    ctx.fillRect(0, line.y, width, 1);
+    ctx.fillStyle = COLOR.muted;
+    ctx.fillText(String(line.number), 4, line.y - 3);
+  }
+  ctx.drawImage(glow(), 0, height - LINE - GLOW, width, GLOW);
+
+  ctx.font = font(12, 600);
   ctx.textAlign = 'center';
   for (const bar of spacing.bars()) {
     const box = keyBox(bar.midi)!;
     const x = (box.x - view.left) * unit + 2;
     const w = box.width * unit - 4;
-    const color = HAND_COLOR[bar.hand];
+    const { color, shade, radius } = HAND_COLOR[bar.hand];
+    const black = isBlackKey(bar.midi);
     ctx.globalAlpha = OPACITY[bar.state];
-    ctx.fillStyle = bar.required ? (isBlackKey(bar.midi) ? color.dark : color.light) : '#5e5e5e';
+    ctx.fillStyle = bar.required ? (black ? shade : color) : COLOR.off;
     ctx.beginPath();
-    ctx.roundRect(x, bar.y, w, bar.h, 4);
+    ctx.roundRect(x, bar.y, w, bar.h, radius);
     ctx.fill();
     if (bar.state === 'ahora') {
-      ctx.strokeStyle = '#fff';
+      ctx.strokeStyle = COLOR.white;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(x + 1, bar.y + 1, w - 2, bar.h - 2, 3);
+      ctx.roundRect(x + 1, bar.y + 1, w - 2, bar.h - 2, Math.max(0, radius - 1));
       ctx.stroke();
     }
     if (names && w >= 16) {
-      // Sobre un color suave se lee mejor en blanco.
-      ctx.fillStyle = !bar.required ? '#d1d1d1' : bar.state === 'ahora' ? color.text : '#fff';
+      // El nombre no se atenúa junto con la barra que viene, para que se siga leyendo.
+      if (bar.state === 'viene') ctx.globalAlpha = 1;
+      // Sobre el tono oscuro y suave se lee mejor en claro; sobre lo demás, en oscuro.
+      ctx.fillStyle = !bar.required || (black && bar.state !== 'ahora') ? COLOR.white : COLOR.lane;
       ctx.fillText(noteName(bar.midi).slice(0, -1), x + w / 2, bar.y + bar.h - 4);
     }
   }
   ctx.restore();
 
-  ctx.fillStyle = '#fac775';
+  ctx.fillStyle = COLOR.light;
   ctx.fillRect(0, height - LINE, width, LINE);
 }

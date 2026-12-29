@@ -1,20 +1,19 @@
-:root { color-scheme: dark; font-family: system-ui, sans-serif; }
-body { margin: 0; background: #1f1f1f; color: #efefef; }
-main { max-width: 720px; margin: 0 auto; padding: 16px; text-align: center; }
-h1 { font-size: 18px; font-weight: 500; margin: 0 0 8px; }
-.status { margin: 0 0 12px; color: #fac775; }
-.status.ok { color: #9fe1cb; }
-.status.error { color: #f09595; }
-button { font: inherit; padding: 10px 20px; border-radius: 8px; border: 1px solid #878787; background: #444; color: #efefef; }
-.note { font-size: 64px; font-weight: 500; margin: 8px 0 0; line-height: 1.2; }
-.muted { color: #b3b3b3; font-size: 14px; }
-.keys { display: flex; height: 70px; gap: 1px; margin-top: 12px; }
-.key { flex: 1; min-width: 0; background: #fff; border-radius: 0 0 3px 3px; }
-.key.black { background: #000; height: 62%; }
-.key.tested { background: #9fe1cb; }
-.key.black.tested { background: #0f6e56; }
-.key.down { background: #ef9f27; }
-details { margin-top: 16px; text-align: left; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: #b3b3b3; }
+/* Mismos colores, letra y botones que la app. */
+@import './style.css';
 
-a { color: #9fe1cb; }
+main { max-width: 720px; margin: 0 auto; padding: 16px; text-align: center; }
+h1 { font-size: 18px; margin: 0 0 8px; }
+main > p > a { display: inline-flex; align-items: center; min-height: 44px; }
+summary { line-height: 44px; }
+.status { margin: 0 0 12px; font-size: 15px; }
+.status.ok { color: var(--left); }
+.note { font-size: 64px; font-weight: 700; color: var(--light); margin: 8px 0 0; line-height: 1.2; }
+.muted { font-size: 14px; }
+.keys { display: flex; height: 70px; gap: 1px; margin-top: 12px; }
+.key { flex: 1; min-width: 0; background: var(--key); border-radius: 0 0 3px 3px; }
+.key.black { background: var(--lane); height: 62%; }
+.key.tested { background: var(--left); }
+.key.black.tested { background: var(--left-shade); }
+.key.down { background: var(--right); }
+details { margin-top: 16px; text-align: left; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--muted); }

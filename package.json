@@ -17,6 +17,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource-variable/lexend": "^6.0.1",
     "@tonejs/midi": "^2.0.28",
     "fflate": "^0.8.4",
     "idb-keyval": "^6.3.0"

@@ -1,48 +1,94 @@
-:root { color-scheme: dark; font-family: system-ui, sans-serif; }
-body { margin: 0; background: #1f1f1f; color: #efefef; }
-[hidden] { display: none !important; }
-h1 { font-size: 20px; font-weight: 500; }
-h2 { font-size: 18px; font-weight: 500; margin: 0; }
-a { color: #9fe1cb; }
-button, select, input:not([type]) { font: inherit; font-size: 14px; border-radius: 8px; border: 1px solid #878787; background: #444; color: #efefef; min-height: 36px; padding: 4px 12px; }
-button[aria-pressed='true'], button.primary { background: #9fe1cb; border-color: #9fe1cb; color: #04342c; }
-small { display: block; color: #b3b3b3; font-size: 12px; }
-.muted { color: #b3b3b3; font-size: 13px; }
-.error { color: #f09595; }
-.status { color: #fac775; font-size: 13px; }
-.status.connected { color: #9fe1cb; }
-.status.error { color: #f09595; }
+@import '@fontsource-variable/lexend/wght.css';
 
+/* Horizonte de luz. Los colores del dibujo están en src/ui/theme.ts: cambia los dos a la vez. */
+:root {
+  --bg: #0f2236;
+  --lane: #0a1828;
+  --panel: #17304a;
+  --line: #2c4d70;
+  --text: #e6f3ff;
+  --muted: #8fb2cf;
+  --light: #bdf3ff;
+  --right: #3fd0ff;
+  --left: #5fe3a1;
+  --left-shade: #35b377;
+  --key: #e9f2f8;
+  --error: #e5484d;
+  --error-text: #ff9a9e; /* el rojo, aclarado para que el texto se lea */
+  --warning: #ffd27a;
+  color-scheme: dark;
+  font-family: 'Lexend Variable', system-ui, sans-serif;
+}
+
+body { margin: 0; background: var(--bg); color: var(--text); }
+[hidden] { display: none !important; }
+h1 { font-size: 22px; font-weight: 600; margin: 8px 0 12px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0; }
+a { color: var(--right); }
+button, select, input:not([type='checkbox'], [type='file']) { font: inherit; font-size: 14px; box-sizing: border-box; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 14px; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; cursor: pointer; }
+button:active { border-color: var(--right); }
+:focus-visible { outline: 2px solid var(--right); outline-offset: 2px; }
+button[aria-pressed='true'], button.primary { background: var(--right); border-color: var(--right); color: var(--lane); font-weight: 600; }
+input[type='checkbox'] { width: 24px; height: 24px; margin: 0; accent-color: var(--right); }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.muted { color: var(--muted); font-size: 13px; }
+.error { color: var(--error-text); }
+.status { color: var(--muted); font-size: 13px; }
+.status.connected { color: var(--left); }
+.status.warning, .status.empty { color: var(--warning); }
+.status.error { color: var(--error-text); }
+
+/* Inicio, importar y buscar */
 .page { max-width: 560px; margin: 0 auto; padding: 16px; }
-.page > button { margin-right: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.actions > button { flex: 1 1 150px; white-space: nowrap; }
 .songs, .tracks { list-style: none; padding: 0; }
 .songs li, .tracks li { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.song { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; }
-.tracks label { flex: 1; }
-input[type='search'] { font: inherit; font-size: 16px; width: 100%; box-sizing: border-box; min-height: 40px; padding: 4px 12px; border-radius: 8px; border: 1px solid #878787; background: #444; color: #efefef; }
-.links a { display: block; padding: 8px 0; }
+.song { flex: 1; min-width: 0; justify-content: flex-start; gap: 12px; text-align: left; padding: 8px 12px 8px 8px; }
+.song-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.song-score { color: var(--light); font-weight: 600; }
+.cover { width: 56px; height: 56px; flex: none; }
+.songs button.remove { background: none; border-color: transparent; color: var(--muted); padding: 0; }
+.tracks li { background: var(--panel); border-radius: 12px; padding: 8px 8px 8px 12px; }
+.tracks label { flex: 1; min-width: 0; }
+.tracks select { background: var(--lane); max-width: 60%; }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field input:not([type='checkbox']) { flex: 1; min-width: 200px; }
+.field input[type='checkbox'] + label { flex: 1; display: flex; align-items: center; min-height: 44px; }
+input[type='search'] { font-size: 16px; width: 100%; }
+.links a { display: flex; align-items: center; min-height: 44px; }
+.foot-link { display: inline-flex; align-items: center; min-height: 44px; }
 
-.practice { display: flex; flex-direction: column; height: 100dvh; background: #2c2c2c; position: relative; user-select: none; }
-.practice header, .loop, .practice footer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; }
-.practice header { flex-wrap: nowrap; }
-.practice header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.practice header .status { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.practice header button { flex: none; }
+/* Práctica */
+.practice { display: flex; flex-direction: column; height: 100dvh; background: var(--bg); position: relative; user-select: none; }
+.practice .top { position: relative; z-index: 1; }
+.practice header { display: flex; gap: 6px; align-items: center; padding: 3px 8px; }
+.practice header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.practice header button { flex: none; padding: 4px 10px; }
 .practice p { margin: 0; }
 .practice > p { padding: 0 8px 4px; }
-.stage { flex: 1; min-height: 0; width: 100%; touch-action: none; }
-.message { margin-right: auto !important; font-size: 14px; }
-.rotate { display: none; color: #fac775; font-size: 13px; }
+/* Los paneles flotan sobre el carril, para no quitarle alto. */
+.panel { position: absolute; top: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.panel button:not([aria-pressed='true']) { background: var(--lane); }
+.loop { left: 8px; font-size: 13px; }
+.settings { right: 8px; z-index: 1; max-width: 380px; max-height: calc(100dvh - 60px); overflow: auto; }
+.settings button { flex: 1 1 150px; justify-content: flex-start; }
+.stage { flex: 1; min-height: 0; width: 100%; touch-action: none; background: var(--lane); }
+.practice footer { display: flex; gap: 12px; align-items: center; padding: 4px 12px; white-space: nowrap; }
+.practice footer p { font-size: 13px; }
+.practice footer .message { margin-right: auto; font-size: 14px; font-weight: 600; }
+.practice footer .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rotate { display: none; color: var(--warning); font-size: 13px; }
 @media (orientation: portrait) {
   .rotate { display: block; }
   .practice header { flex-wrap: wrap; }
-}
-@media (max-height: 480px) {
-  .practice button { min-height: 30px; padding: 2px 8px; font-size: 12px; }
-  .practice header, .practice footer, .loop { padding: 3px 8px; }
+  .practice header strong { flex-basis: calc(100% - 60px); }
+  .practice footer { flex-wrap: wrap; white-space: normal; }
 }
 
-.summary { position: absolute; inset: 0; overflow: auto; background: #2c2c2c; padding: 12px max(16px, calc(50% - 180px)); display: flex; flex-direction: column; gap: 8px; }
-.summary p { display: flex; justify-content: space-between; margin: 0; }
-.summary .big { justify-content: flex-start; font-size: 36px; font-weight: 500; color: #9fe1cb; }
+.summary { position: absolute; inset: 0; z-index: 2; overflow: auto; background: var(--bg); padding: 12px max(16px, calc(50% - 180px)); display: flex; flex-direction: column; gap: 8px; }
+.summary p { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.summary .big { justify-content: flex-start; font-size: 44px; font-weight: 700; color: var(--right); }
 .summary button { flex: none; }

@@ -2,7 +2,8 @@ import { DEMO } from '../../songs/demo';
 import { listSongs } from '../../songs/library';
 import type { Song } from '../../songs/model';
 import { matches, searchLinks } from '../../songs/search';
-import { button, h } from '../dom';
+import { h } from '../dom';
+import { iconButton } from '../icons';
 
 export interface SearchActions {
   open(song: Song): void;
@@ -58,8 +59,12 @@ export function showSearch(root: HTMLElement, actions: SearchActions): () => voi
         textContent:
           'Descarga el archivo .mid, .musicxml o .mxl y luego impórtalo aquí. Con la app instalada, también puedes compartirlo con Piano.',
       }),
-      button('Importar el archivo', actions.pickFile, 'primary'),
-      button('Volver', actions.back),
+      h(
+        'div',
+        { className: 'actions' },
+        iconButton('import', 'Importar el archivo', actions.pickFile, 'Importar el archivo', 'primary'),
+        iconButton('back', 'Volver', actions.back, 'Volver'),
+      ),
     ),
   );
   update();
