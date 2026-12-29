@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0f2236" />
-    <title>Piano app: prueba de conexión</title>
+    <title>Piano app: prueba de conexión y sonido</title>
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -17,6 +17,8 @@
       <p id="detail" class="muted">Conecta el cable al puerto cuadrado (USB) del piano y toca una tecla.</p>
       <div id="keys" class="keys" role="img" aria-label="Las 61 teclas del piano"></div>
       <p id="count" class="muted">Teclas probadas: 0 de 61</p>
+      <button id="sound" type="button">Probar sonido</button>
+      <p id="sound-status" class="muted" aria-live="polite">Suena una nota, un acorde y una escala rápida.</p>
       <details>
         <summary>Detalles técnicos</summary>
         <button id="copy" type="button">Copiar diagnóstico</button>

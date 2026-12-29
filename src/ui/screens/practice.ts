@@ -4,7 +4,7 @@ import { noteName } from '../../midi/notes';
 import { listenComputerKeyboard } from '../../midi/simulated';
 import { AUTO_SPEEDS, Practice, type HandChoice, type Loop } from '../../practice/engine';
 import { fingering } from '../../practice/fingering';
-import { soundingNotes, startingNotes } from '../../practice/listen';
+import { ListenQueue, soundingNotes } from '../../practice/listen';
 import { saveScore } from '../../songs/library';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
 import { ActiveTime, addPracticeTime, markPlayed, readGoal, saveMeasure, stars } from '../../songs/progress';
@@ -42,6 +42,8 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   let listener: Practice | null = null;
   /** Compás que se tocó en la barra mientras se escuchaba: ahí sigue la práctica. */
   let listenJump: number | null = null;
+  /** Las notas que ya se mandaron a sonar al escuchar. */
+  const queue = new ListenQueue();
   /** Errores por compás desde que se abrió la pantalla, para marcarlos en la barra. */
   const mistakes = new Map<number, number>();
   /** False cuando hay un piano de verdad: él ya suena. */
@@ -68,8 +70,14 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   /** La práctica que se ve ahora: la de escuchar o la de tocar. */
   const shown = () => listener ?? practice;
 
-  function restart() {
+  /** Corta el sonido, también el programado: al seguir escuchando se vuelve a mandar. */
+  function silence() {
     sound.stopAll();
+    queue.reset();
+  }
+
+  function restart() {
+    silence();
     listener = null;
     listenJump = null;
     practice = new Practice(song, HANDS[hand][0], loop);
@@ -91,7 +99,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
 
   const pauseButton = iconButton('pause', 'Pausa', () => {
     shown().paused = !shown().paused;
-    if (shown().paused) sound.stopAll();
+    if (shown().paused) silence();
     showPause();
   });
   function showPause() {
@@ -108,7 +116,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   }
   function startListening() {
     sound.unlock();
-    sound.stopAll();
+    silence();
     held.clear();
     flashes.clear();
     // Suenan las dos manos, desde el compás por el que vas.
@@ -119,8 +127,9 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     showPause();
     showListen();
   }
-  function stopListening() {
-    sound.stopAll();
+  /** Al llegar al final no se corta: las últimas notas se apagan solas. */
+  function stopListening(cut = true) {
+    if (cut) silence();
     if (listenJump !== null) practice.seek(listenJump);
     listener = null;
     listenJump = null;
@@ -130,7 +139,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
 
   /** Salta al compás tocado en la barra. Fuera del tramo que se repite, se quita la repetición. */
   function jump(measure: number) {
-    sound.stopAll();
+    silence();
     flashes.clear();
     if (loop && (measure < loop.from || measure > loop.to)) {
       const listening = listener?.paused;
@@ -161,7 +170,10 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
       setAuto(false);
     } else speed = (speed + 1) % SPEEDS.length;
     practice.speed = SPEEDS[speed];
-    if (listener) listener.speed = SPEEDS[speed];
+    if (listener) {
+      listener.speed = SPEEDS[speed];
+      silence(); // Lo programado iba a la velocidad de antes.
+    }
     showSpeed();
   }, `${SPEEDS[speed] * 100}%`);
   function showSpeed() {
@@ -175,7 +187,10 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     // Al encenderla empieza una vuelta nueva, al 50%.
     if (auto) return restart();
     practice.speed = SPEEDS[speed];
-    if (listener) listener.speed = SPEEDS[speed];
+    if (listener) {
+      listener.speed = SPEEDS[speed];
+      silence();
+    }
     showSpeed();
   });
   function setAuto(on: boolean) {
@@ -441,14 +456,15 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
     const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     if (listener) {
-      const from = listener.time;
       listener.advance(seconds);
-      // Se manda a sonar un poco antes, para que se oiga cuando la nota llega a la línea.
-      const lead = sound.latency() * listener.speed;
-      for (const note of startingNotes(song.notes, from + lead, listener.time + lead, listener.range)) {
-        sound.play(note.midi, note.duration / listener.speed);
+      // Se programan un poco antes, para que se oigan cuando la nota llega a la línea.
+      if (!listener.paused) {
+        const { time, speed, range } = listener;
+        for (const { note, delay } of queue.take(song.notes, time, speed, sound.latency(), range)) {
+          sound.play(note.midi, note.duration / speed, delay);
+        }
       }
-      if (listener.finished) stopListening();
+      if (listener.finished) stopListening(false);
     } else practice.advance(seconds);
     clock.tick(seconds, now / 1000, !listener && !summaryShown && !practice.paused && !practice.finished);
     if (clock.pending >= SAVE_EVERY) saveTime();
@@ -514,7 +530,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   // Con la pestaña oculta no queda nada sonando.
   const hush = () => {
     if (document.visibilityState !== 'hidden') return;
-    sound.stopAll();
+    silence();
     saveTime();
   };
   document.addEventListener('visibilitychange', hush);

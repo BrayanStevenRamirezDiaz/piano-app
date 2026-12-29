@@ -12,8 +12,8 @@ export default defineConfig({
       includeAssets: ['icon-192.png'],
       // Sin redirección a index.html, para que prueba.html siga abriendo.
       // share-target.js recibe los archivos enviados con "Compartir".
-      // woff2: la letra, para que también se vea sin internet.
-      workbox: { navigateFallback: null, importScripts: ['share-target.js'], globPatterns: ['**/*.{js,css,html,woff2}'] },
+      // woff2: la letra; mp3: las grabaciones del piano. Así también sirven sin internet.
+      workbox: { navigateFallback: null, importScripts: ['share-target.js'], globPatterns: ['**/*.{js,css,html,woff2,mp3}'] },
       manifest: {
         name: 'Piano app',
         short_name: 'Piano',

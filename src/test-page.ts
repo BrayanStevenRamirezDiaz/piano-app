@@ -1,4 +1,5 @@
 import './test-page.css';
+import { RECORDINGS, sound } from './audio/sound';
 import { describeError, listen, type Device, type NoteEvent } from './midi/input';
 import { FIRST_KEY, isBlackKey, LAST_KEY, noteName } from './midi/notes';
 
@@ -33,9 +34,66 @@ function report(): string {
     `Navegador: ${navigator.userAgent}`,
     `Estado: ${status.textContent}`,
     `Entradas: ${devices.map((d) => `${d.name} (${d.manufacturer || 'sin fabricante'})`).join(', ') || 'ninguna'}`,
+    ...audioReport(),
     'Últimos mensajes:',
     ...messages,
   ].join('\n');
+}
+
+/** Datos que solo algunos navegadores dan: no están en los tipos de TypeScript. */
+type ExtraAudio = AudioContext & {
+  playbackStats?: Record<string, unknown>;
+  renderCapacity?: EventTarget & { start(options: { updateInterval: number }): void };
+};
+const STATS = ['underrunDuration', 'underrunEvents', 'totalDuration', 'averageLatency', 'minimumLatency', 'maximumLatency'];
+const LOAD = ['averageLoad', 'peakLoad', 'underrunRatio'];
+let capacity = 'no disponible';
+let watching = false;
+
+const fields = (source: object, names: string[]) =>
+  names.map((name) => `${name}=${(source as Record<string, unknown>)[name] ?? '?'}`).join(', ');
+
+function audioReport(): string[] {
+  const audio = sound.context() as ExtraAudio | null;
+  if (!audio) return ['Audio: sin probar (toca "Probar sonido")'];
+  return [
+    `Audio: ${audio.state}, ${audio.sampleRate} Hz`,
+    `baseLatency: ${audio.baseLatency ?? 'no disponible'}`,
+    `outputLatency: ${audio.outputLatency ?? 'no disponible'}`,
+    `Grabaciones cargadas: ${sound.loaded()} de ${RECORDINGS.length}`,
+    `playbackStats: ${audio.playbackStats ? fields(audio.playbackStats, STATS) : 'no disponible'}`,
+    `renderCapacity: ${capacity}`,
+  ];
+}
+
+/** Si el navegador mide cuánto le cuesta generar el audio, se anota cada segundo. */
+function watchCapacity() {
+  const meter = (sound.context() as ExtraAudio | null)?.renderCapacity;
+  if (!meter || watching) return;
+  watching = true;
+  capacity = 'midiendo';
+  meter.addEventListener('update', (event) => (capacity = fields(event, LOAD)));
+  meter.start({ updateInterval: 1 });
+}
+
+async function testSound() {
+  sound.unlock(); // Dentro del toque, para que Chrome deje sonar.
+  const note = byId('sound-status');
+  note.textContent = 'Cargando el piano…';
+  await sound.load();
+  watchCapacity();
+  const loaded = sound.loaded();
+  note.textContent =
+    loaded === RECORDINGS.length
+      ? 'Sonando: una nota, un acorde y una escala.'
+      : `Solo cargaron ${loaded} de ${RECORDINGS.length} grabaciones. Revisa el internet y prueba otra vez.`;
+  sound.stopAll();
+  sound.play(60, 1);
+  for (const midi of [48, 55, 60, 64, 67, 72]) sound.play(midi, 1.5, 1.3);
+  [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24].forEach((step, i) => sound.play(60 + step, 0.12, 3.1 + i * 0.1));
+  // Al terminar, el diagnóstico ya tiene los datos de lo que sonó.
+  setTimeout(() => (log.textContent = report()), 5000);
+  log.textContent = report();
 }
 
 function showDevices(found: Device[]) {
@@ -87,6 +145,7 @@ async function connect() {
 }
 
 button.addEventListener('click', connect);
+byId('sound').addEventListener('click', () => void testSound());
 byId<HTMLButtonElement>('copy').addEventListener('click', async (event) => {
   const target = event.currentTarget as HTMLButtonElement;
   try {

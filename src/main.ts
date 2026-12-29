@@ -59,6 +59,7 @@ window.addEventListener('hashchange', render);
 const wasShared = new URLSearchParams(location.search).has('compartido');
 if (location.hash || wasShared) history.replaceState(null, '', location.pathname);
 render();
+void sound.load(); // Las grabaciones del piano, para que la primera tecla ya suene.
 if (wasShared) void openShared().catch(console.error);
 void autoConnect();
 registerSW({ immediate: true });

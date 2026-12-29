@@ -136,6 +136,13 @@ export function showLibrary(root: HTMLElement, actions: LibraryActions): () => v
     connectButton,
     h('p', { className: 'muted' }, h('label', { htmlFor: 'channel', textContent: 'Escuchar del piano: ' }), channel),
     h('p', {}, h('a', { className: 'foot-link', href: './prueba.html', textContent: 'Prueba de conexión' })),
+    h(
+      'p',
+      { className: 'muted' },
+      'Piano grabado: Salamander, de Alexander Holm (recortado), ',
+      h('a', { href: 'https://creativecommons.org/licenses/by/3.0/deed.es', target: '_blank', rel: 'noopener', textContent: 'CC BY 3.0' }),
+      '.',
+    ),
   );
   root.replaceChildren(page);
   void refresh();
