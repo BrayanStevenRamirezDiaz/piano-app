@@ -13,6 +13,7 @@ export async function deleteSong(id: string) {
   await del(`song:${id}`);
   await del(`best:${id}`);
   await del(`progress:${id}`);
+  await del(`photo:${id}`);
 }
 
 /** Mejor porcentaje de notas acertadas a la primera, con las dos manos. */

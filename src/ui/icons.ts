@@ -34,6 +34,11 @@ const PATHS = {
   import: 'M12 3v12M7 10l5 5 5-5M4 20h16',
   search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L20 20',
   trash: 'M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6M14 11v6',
+  home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6',
+  chart: 'M5 20v-7M12 20V5M19 20v-10M3 20h18',
+  close: 'M6 6l12 12M18 6L6 18',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
+  stop: 'M7 7h10v10H7z',
 };
 export type IconName = keyof typeof PATHS;
 

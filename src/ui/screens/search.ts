@@ -26,9 +26,11 @@ export function showSearch(root: HTMLElement, actions: SearchActions): () => voi
     const query = input.value.trim();
     const hits = songs.filter((song) => matches(song.title, query));
     found.replaceChildren(
-      ...hits.map((song) =>
-        h('li', {}, h('button', { type: 'button', className: 'song', onclick: () => actions.open(song) }, song.title)),
-      ),
+      ...hits.map((song) => {
+        const button = h('button', { type: 'button', className: 'song', onclick: () => actions.open(song) }, song.title);
+        button.dataset.song = song.id;
+        return h('li', {}, button);
+      }),
     );
     missing.textContent = !query
       ? 'Escribe el nombre de la canción.'

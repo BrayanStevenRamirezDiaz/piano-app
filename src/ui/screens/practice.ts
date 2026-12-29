@@ -2,9 +2,10 @@ import { echoes, sound } from '../../audio/sound';
 import { connect, isOpen, onNote, onState } from '../../midi/connection';
 import { noteName } from '../../midi/notes';
 import { listenComputerKeyboard } from '../../midi/simulated';
-import { AUTO_SPEEDS, Practice, type HandChoice, type Loop } from '../../practice/engine';
+import { AUTO_SPEEDS, Practice, type Loop } from '../../practice/engine';
 import { fingering } from '../../practice/fingering';
 import { ListenQueue, soundingNotes } from '../../practice/listen';
+import { DEFAULT_CHOICE, HANDS, SPEEDS, type PracticeChoice } from '../../practice/options';
 import { saveScore } from '../../songs/library';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
 import { ActiveTime, addPracticeTime, markPlayed, readGoal, saveMeasure, stars } from '../../songs/progress';
@@ -17,20 +18,20 @@ import { progressBar } from '../progressBar';
 import { spacing, type Spacing } from '../spacing';
 import { COLOR, HAND_COLOR } from '../theme';
 
-const HANDS: [HandChoice, string, string][] = [
-  ['both', 'Ambas manos', 'Ambas'],
-  ['right', 'Solo derecha', 'Derecha'],
-  ['left', 'Solo izquierda', 'Izquierda'],
-];
-const SPEEDS = [0.25, 0.5, 0.75, 1];
 /** Milisegundos que dura el color de una tecla acertada o equivocada. */
 const FLASH = 260;
 /** Segundos de práctica que se juntan antes de guardarlos. */
 const SAVE_EVERY = 5;
 
-export function showPractice(root: HTMLElement, song: Song, back: () => void): () => void {
-  let hand = 0;
-  let speed = 2;
+export function showPractice(
+  root: HTMLElement,
+  song: Song,
+  back: () => void,
+  toSongs: () => void = back,
+  choice: PracticeChoice = DEFAULT_CHOICE,
+): () => void {
+  let hand = Math.max(0, HANDS.findIndex(([id]) => id === choice.hand));
+  let speed = Math.max(0, SPEEDS.indexOf(choice.speed));
   let loop: Loop | null = null;
   let auto = false;
   let names = localStorage.getItem('piano.names') !== 'off';
@@ -381,7 +382,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
             button('Practicar ese tramo', () => setLoop({ from: worst, to: Math.min(lastMeasure, worst + 1) }), 'primary'),
           ]),
       button('Otra vez', restart),
-      button('Mis canciones', back),
+      button('Canciones', toSongs),
     );
     summary.hidden = false;
   }

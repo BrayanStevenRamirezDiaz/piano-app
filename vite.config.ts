@@ -20,8 +20,8 @@ export default defineConfig({
         description: 'Practicar piano con un teclado MIDI',
         lang: 'es',
         display: 'fullscreen',
-        background_color: '#0f2236',
-        theme_color: '#0f2236',
+        background_color: '#0b1030',
+        theme_color: '#0b1030',
         share_target: {
           action: './compartir',
           method: 'POST',

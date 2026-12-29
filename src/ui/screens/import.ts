@@ -12,7 +12,13 @@ const USES: [TrackUse, string][] = [
   ['none', 'No usar'],
 ];
 
-export function showImport(root: HTMLElement, file: SongFile, name: string, done: () => void): () => void {
+export function showImport(
+  root: HTMLElement,
+  file: SongFile,
+  name: string,
+  saved: () => void,
+  cancel: () => void,
+): () => void {
   const uses = [...(file.uses ?? defaultUses(file.tracks))];
   const title = h('input', { id: 'title', value: name });
   const error = h('p', { className: 'error', ariaLive: 'polite' });
@@ -62,7 +68,7 @@ export function showImport(root: HTMLElement, file: SongFile, name: string, done
     });
     try {
       await saveSong(song);
-      done();
+      saved();
     } catch (cause) {
       console.error(cause);
       error.textContent = 'No pude guardar la canción en este navegador.';
@@ -78,7 +84,7 @@ export function showImport(root: HTMLElement, file: SongFile, name: string, done
       h('ul', { className: 'tracks' }, ...tracks),
       splitRow,
       shiftRow,
-      h('div', { className: 'actions' }, button('Guardar', () => void save(), 'primary'), button('Cancelar', done)),
+      h('div', { className: 'actions' }, button('Guardar', () => void save(), 'primary'), button('Cancelar', cancel)),
       error,
     ),
   );

@@ -54,7 +54,7 @@ export async function connect(): Promise<void> {
         if (getChannel() === '1' && event.channel !== 1) {
           // Solo se avisa si por el canal 1 no ha llegado nada: entonces el piano usa otro.
           if (!heardMainChannel) {
-            setState({ kind: 'warning', text: `Llegan notas por el canal ${event.channel}: cámbialo en Mis canciones` });
+            setState({ kind: 'warning', text: `Llegan notas por el canal ${event.channel}: cámbialo en Ajustes` });
           }
           return;
         }
