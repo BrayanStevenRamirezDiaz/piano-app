@@ -25,6 +25,12 @@ const EARLY = 0.15;
 const LEAD_IN = 1.5;
 /** Margen para no contar como error lo que toca la mano que no se practica. */
 const OTHER_HAND_MARGIN = 0.3;
+/** Velocidades por las que sube la velocidad automática. */
+export const AUTO_SPEEDS = [0.5, 0.75, 1];
+
+/** La velocidad de la vuelta siguiente: sube un escalón solo si no hubo errores. */
+export const nextSpeed = (speed: number, lapErrors: number) =>
+  lapErrors > 0 ? speed : (AUTO_SPEEDS.find((faster) => faster > speed) ?? speed);
 
 interface Tally {
   total: number;
@@ -39,11 +45,22 @@ export class Practice {
   finished = false;
   /** En pausa la canción se congela y no se cuentan las pulsaciones. */
   paused = false;
+  /** Escuchar: la canción avanza sola, sin pedir teclas. */
+  listening = false;
+  /** Velocidad automática: al repetir un tramo, sube después de cada vuelta sin errores. */
+  auto = false;
+  /** Con saltos, el puntaje no vale para guardarlo. */
+  jumped = false;
   private readonly steps: Step[] = [];
   private readonly stepByNote = new Map<Note, number>();
   private readonly start: number;
   private readonly end: number;
   private index = 0;
+  /** Segundo desde el que se toca: el principio, el del tramo o el del compás al que se saltó. */
+  private from: number;
+  private lapErrors = 0;
+  /** False si en esta vuelta se saltaron notas. */
+  private lapComplete = true;
   private stepErrors = 0;
   private done = new Set<number>();
   private tally: Record<Hand, Tally> = { right: { total: 0, clean: 0 }, left: { total: 0, clean: 0 } };
@@ -69,7 +86,40 @@ export class Practice {
       if (!step.notes.some((n) => n.midi === note.midi)) step.notes.push({ midi: note.midi, hand: note.hand });
       this.stepByNote.set(note, this.steps.length - 1);
     }
+    this.from = this.start;
     this.time = this.start - LEAD_IN;
+  }
+
+  /** Parte de la canción que se toca: toda, o el tramo que se repite. */
+  get range() {
+    return { start: this.start, end: this.end };
+  }
+
+  /** Compás (desde 0) por el que va la canción. */
+  get measure(): number {
+    return measureAt(this.song, Math.max(this.time, this.from));
+  }
+
+  get savesScore(): boolean {
+    return this.hand === 'both' && !this.loop && !this.jumped;
+  }
+
+  /** Salta a un compás. Devuelve false, sin moverse, si está fuera del tramo que se repite. */
+  seek(measure: number): boolean {
+    const to = Math.min(this.song.measures.length - 1, Math.max(0, measure));
+    if (this.loop && (to < this.loop.from || to > this.loop.to)) return false;
+    this.from = this.song.measures[to];
+    this.time = this.from - LEAD_IN;
+    const next = this.steps.findIndex((step) => step.measure >= to);
+    this.index = next < 0 ? this.steps.length : next;
+    this.done.clear();
+    this.stepErrors = 0;
+    this.finished = false;
+    this.jumped = true;
+    // Volver al principio del tramo empieza una vuelta nueva; saltar a otro sitio la anula.
+    this.lapComplete = !!this.loop && to === this.loop.from;
+    this.lapErrors = this.lapComplete ? 0 : this.lapErrors;
+    return true;
   }
 
   required(note: { midi: number; hand: Hand }): boolean {
@@ -91,6 +141,11 @@ export class Practice {
     return this.stepByNote.get(note);
   }
 
+  /** Compás del paso que se está pidiendo, que es donde cuentan los errores. */
+  get askedMeasure(): number | undefined {
+    return this.steps[this.index]?.measure;
+  }
+
   /** Notas que faltan por tocar en el paso actual. */
   pending(): Target[] {
     return this.steps[this.index]?.notes.filter((n) => !this.done.has(n.midi)) ?? [];
@@ -99,14 +154,16 @@ export class Practice {
   /** True cuando la canción está detenida esperando una tecla. */
   get waiting(): boolean {
     const step = this.steps[this.index];
-    return !!step && this.time >= step.time;
+    return !this.listening && !!step && this.time >= step.time;
   }
 
   advance(seconds: number): void {
     if (this.finished || this.paused) return;
     const step = this.steps[this.index];
     const next = this.time + seconds * this.speed;
-    if (step) {
+    if (this.listening) {
+      while (this.index < this.steps.length && this.steps[this.index].time <= next) this.index++;
+    } else if (step) {
       this.time = Math.min(next, Math.max(this.time, step.time));
       return;
     }
@@ -116,13 +173,17 @@ export class Practice {
       this.finished = true;
       return;
     }
+    if (this.auto && this.lapComplete && this.steps.length) this.speed = nextSpeed(this.speed, this.lapErrors);
+    this.lapErrors = 0;
+    this.lapComplete = true;
     this.index = 0;
+    this.from = this.start;
     this.time = this.start - LEAD_IN;
   }
 
   press(midi: number): PressResult {
     const step = this.steps[this.index];
-    if (this.finished || this.paused || !step) return 'ignored';
+    if (this.finished || this.paused || this.listening || !step) return 'ignored';
 
     if (step.notes.some((n) => n.midi === midi)) {
       if (this.done.has(midi)) return 'ignored';
@@ -135,6 +196,7 @@ export class Practice {
     if (this.playedByOtherHand(midi)) return 'ignored';
 
     this.errors++;
+    this.lapErrors++;
     this.stepErrors++;
     this.measureErrors.set(step.measure, (this.measureErrors.get(step.measure) ?? 0) + 1);
     return 'wrong';
