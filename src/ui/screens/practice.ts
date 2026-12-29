@@ -8,6 +8,7 @@ import { button, h } from '../dom';
 import { drawNotes } from '../fallingNotes';
 import { drawKeyboard } from '../keyboard';
 import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
+import { spacing, type Spacing } from '../spacing';
 import { HAND_COLOR } from '../theme';
 
 const HANDS: [HandChoice, string][] = [
@@ -25,6 +26,7 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
   let size = Math.max(0, KEY_SIZES.findIndex((s) => s.id === localStorage.getItem('piano.keySize')));
   let practice: Practice;
   let view: View | null = null;
+  let falling: Spacing | null = null;
   let summaryShown = false;
   const held = new Set<number>();
   const flashes = new Map<number, { color: string; until: number }>();
@@ -209,7 +211,9 @@ export function showPractice(root: HTMLElement, song: Song, back: () => void): (
       else colors.set(midi, flash.color);
     }
     const lane = height - keyboardHeight();
-    drawNotes(ctx, practice, view!, width, lane, names);
+    // Solo se recalcula al empezar otra práctica o al cambiar el alto del carril.
+    if (falling?.practice !== practice || falling.height !== lane) falling = spacing(practice, lane);
+    drawNotes(ctx, falling, view!, width, names);
     drawKeyboard(ctx, view!, width, lane, height - lane, colors, names);
   }
 
