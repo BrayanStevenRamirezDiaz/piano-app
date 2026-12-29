@@ -1,0 +1,8 @@
+Grabaciones de piano: Salamander Grand Piano V2 (un Yamaha C5)
+
+Autor: Alexander Holm
+Licencia: Creative Commons Atribución 3.0 (CC BY 3.0)
+  http://creativecommons.org/licenses/by/3.0/
+Fuente: https://github.com/Tonejs/audio
+
+Cambios: solo se usa una parte de las notas, pasadas a un solo canal (mono) y recortadas.
