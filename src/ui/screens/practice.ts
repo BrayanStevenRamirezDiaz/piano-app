@@ -14,18 +14,14 @@ import { newAwards, syncAwards } from '../../songs/medals';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
 import { ActiveTime, addPracticeTime, liveStars, loadProgress, markPlayed, readGoal, saveMeasure } from '../../songs/progress';
 import { button, h } from '../dom';
-import { drawFlash, drawNotes } from '../fallingNotes';
 import { icon, iconButton } from '../icons';
-import { drawKeyboard } from '../keyboard';
-import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
+import { KEY_SIZES } from '../layout';
 import { progressBar } from '../progressBar';
-import { Sparks } from '../sparks';
-import { spacing, type Spacing } from '../spacing';
+import { createStage } from '../stage';
 import { COLOR, HAND_COLOR } from '../theme';
+import { keepScreenOn } from '../wakeLock';
 import { resultScreen } from './result';
 
-/** Milisegundos que dura el color de una tecla acertada o equivocada. */
-const FLASH = 260;
 /** Segundos de práctica que se juntan antes de guardarlos. */
 const SAVE_EVERY = 5;
 
@@ -55,8 +51,6 @@ export function showPractice(
   const mistakes = new Map<number, number>();
   /** False cuando hay un piano de verdad: él ya suena. */
   let echo = true;
-  let view: View | null = null;
-  let falling: Spacing | null = null;
   let summaryShown = false;
   const clock = new ActiveTime();
   const goal = readGoal();
@@ -64,13 +58,11 @@ export function showPractice(
   let counted = false;
   /** Teclas pulsadas y el color con que se ven. */
   const held = new Map<number, string>();
-  const flashes = new Map<number, { color: string; until: number; hit: boolean }>();
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const lastMeasure = song.measures.length - 1;
   const combo = new Combo();
   /** Aciertos que todavía no se han sumado a los guardados. */
   let unsaved = 0;
-  const sparks = new Sparks();
   /** Compases limpios que había al empezar esta vuelta, para resaltar las estrellas nuevas. */
   let cleanBefore: Promise<number[] | undefined>;
   let closed = false;
@@ -85,6 +77,7 @@ export function showPractice(
   const status = h('p', { className: 'status', role: 'status' });
   const summary = h('div', { className: 'summary', hidden: true });
   const streak = h('p', { className: 'combo', hidden: true });
+  const stage = createStage(canvas);
 
   const readClean = () =>
     loadProgress(song.id)
@@ -147,7 +140,7 @@ export function showPractice(
     summary.hidden = true;
     combo.reset();
     showStreak();
-    sparks.clear();
+    stage.sparks.clear();
     cleanBefore = readClean();
     showPause();
     showListen();
@@ -182,8 +175,8 @@ export function showPractice(
     sound.unlock();
     silence();
     held.clear();
-    flashes.clear();
-    sparks.clear();
+    stage.clearFlashes();
+    stage.sparks.clear();
     // Suenan las dos manos, desde el compás por el que vas.
     listener = new Practice(song, 'both', loop);
     listener.listening = true;
@@ -205,8 +198,8 @@ export function showPractice(
   /** Salta al compás tocado en la barra. Fuera del tramo que se repite, se quita la repetición. */
   function jump(measure: number) {
     silence();
-    flashes.clear();
-    sparks.clear();
+    stage.clearFlashes();
+    stage.sparks.clear();
     if (loop && (measure < loop.from || measure > loop.to)) {
       const listening = listener?.paused;
       const { paused } = practice;
@@ -275,7 +268,7 @@ export function showPractice(
     size = (size + 1) % KEY_SIZES.length;
     relabel(sizeButton, sizeText(), sizeText());
     localStorage.setItem('piano.keySize', KEY_SIZES[size].id);
-    view = null; // Salta al nuevo acercamiento sin animarlo.
+    stage.resetView(); // Salta al nuevo acercamiento sin animarlo.
   }, sizeText());
 
   const fromLabel = h('span');
@@ -385,12 +378,12 @@ export function showPractice(
     combo.add(result);
     if (result === 'hit') unsaved++;
     if (result === 'hit' || result === 'wrong') showStreak();
-    if (result === 'hit' && !calm.matches) sparks.burst(midi, HAND_COLOR[target!.hand].color);
+    if (result === 'hit' && !calm.matches) stage.sparks.burst(midi, HAND_COLOR[target!.hand].color);
     const colors = target && HAND_COLOR[target.hand];
     held.set(midi, result === 'wrong' ? COLOR.error : (colors?.shade ?? COLOR.muted));
     if (result === 'hit' || result === 'wrong') {
       const color = result === 'hit' ? colors!.color : COLOR.error;
-      flashes.set(midi, { color, until: performance.now() + FLASH, hit: result === 'hit' });
+      stage.flash(midi, color, result === 'hit');
     }
   }
 
@@ -406,30 +399,22 @@ export function showPractice(
   }
 
   // Tocar las teclas dibujadas hace de piano simulado.
-  const pointers = new Map<number, number>();
-  const keyboardHeight = () => Math.min(KEY_SIZES[size].max, canvas.clientHeight * KEY_SIZES[size].share);
-  canvas.onpointerdown = (event) => {
-    // Con los ajustes abiertos, tocar fuera solo los cierra.
-    if (!settings.hidden) return showSettings(false);
-    const box = canvas.getBoundingClientRect();
-    const top = box.height - keyboardHeight();
-    const y = event.clientY - box.top;
-    if (!view || y < top) return;
-    const x = view.left + ((event.clientX - box.left) / box.width) * (view.right - view.left);
-    const midi = keyAt(x, (y - top) / keyboardHeight());
-    if (midi === null) return;
-    pointers.set(event.pointerId, midi);
-    tap(midi);
-  };
-  canvas.onpointerup = canvas.onpointercancel = canvas.onpointerleave = (event) => {
-    const midi = pointers.get(event.pointerId);
-    if (midi !== undefined) {
+  const keyboardHeight = () => stage.keyboardHeight(KEY_SIZES[size]);
+  stage.touchKeys({
+    height: keyboardHeight,
+    press: tap,
+    lift(midi, lifted) {
       // Con el dedo, Chrome activa el audio al levantarlo, no al apoyarlo.
-      if (echo && event.type === 'pointerup') sound.unlock();
+      if (echo && lifted) sound.unlock();
       lift(midi);
-    }
-    pointers.delete(event.pointerId);
-  };
+    },
+    // Con los ajustes abiertos, tocar fuera solo los cierra.
+    blocked() {
+      if (settings.hidden) return false;
+      showSettings(false);
+      return true;
+    },
+  });
 
   /** Guarda el tiempo y los aciertos que faltan. Se puede llamar las veces que sea. */
   function saveTime(): Promise<unknown> {
@@ -508,58 +493,16 @@ export function showPractice(
     if (score.textContent !== total) score.textContent = total;
   }
 
-  function moveView(seconds: number) {
-    const practice = shown();
-    const soon = song.notes
-      .filter((n) => practice.required(n) && n.start + n.duration >= practice.time - 0.3 && n.start <= practice.time + KEY_SIZES[size].ahead)
-      .map((n) => n.midi);
-    const target = viewFor([...soon, ...practice.pending().map((t) => t.midi)], KEY_SIZES[size].minSpan);
-    if (!view) view = target ?? { left: 0, right: WHITE_KEYS };
-    else if (target) {
-      const ease = 1 - Math.exp(-seconds * 4);
-      view = { left: view.left + (target.left - view.left) * ease, right: view.right + (target.right - view.right) * ease };
-    }
-  }
-
   function draw(now: number) {
-    const ratio = window.devicePixelRatio || 1;
-    const { clientWidth: width, clientHeight: height } = canvas;
-    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-    }
-    const ctx = canvas.getContext('2d')!;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-
     const practice = shown();
     const fingers = fingersOn ? (fingerMap ??= fingering(song.notes)) : null;
     const colors = new Map<number, string>();
     // Al escuchar se encienden las teclas que suenan; al practicar, las que hay que tocar.
-    const sounding = listener ? soundingNotes(song.notes, listener.time, listener.range) : [];
-    for (const note of sounding) colors.set(note.midi, HAND_COLOR[note.hand].color);
+    const sounding = listener ? soundingNotes(song.notes, listener.time, listener.range) : null;
+    for (const note of sounding ?? []) colors.set(note.midi, HAND_COLOR[note.hand].color);
     if (!listener) for (const target of practice.pending()) colors.set(target.midi, HAND_COLOR[target.hand].color);
     for (const [midi, color] of held) colors.set(midi, color);
-    for (const [midi, flash] of flashes) {
-      if (flash.until < now) flashes.delete(midi);
-      else colors.set(midi, flash.color);
-    }
-    const lane = height - keyboardHeight();
-    // Solo se recalcula al empezar otra práctica o al cambiar el alto del carril.
-    if (falling?.practice !== practice || falling.height !== lane) falling = spacing(practice, lane);
-    const bars = drawNotes(ctx, falling, view!, width, names, fingers);
-    const keyFingers = new Map<number, number>();
-    for (const note of listener ? sounding : bars.filter((b) => b.state === 'ahora').map((b) => b.note)) {
-      const finger = fingers?.get(note);
-      if (finger) keyFingers.set(note.midi, finger);
-    }
-    if (!calm.matches) {
-      for (const [midi, flash] of flashes) {
-        if (flash.hit) drawFlash(ctx, view!, width, lane, midi, Math.min(1, (flash.until - now) / FLASH));
-      }
-    }
-    drawKeyboard(ctx, view!, width, lane, height - lane, colors, names, keyFingers);
-    sparks.draw(ctx, view!, width, lane - 3);
+    stage.draw(now, { practice, colors, names, fingers, sounding, keyHeight: keyboardHeight(), flashes: !calm.matches });
   }
 
   let frame = 0;
@@ -584,9 +527,9 @@ export function showPractice(
     // Con un salto pendiente desde Escuchar, ya no se va a guardar.
     const earned = liveStars(practice.results(), practice.savesScore && listenJump === null);
     progress.update(Math.max(time, song.measures[measure]), measure, mistakes, earned);
-    sparks.advance(seconds);
+    stage.sparks.advance(seconds);
     showSpeed();
-    moveView(seconds);
+    stage.follow(shown(), KEY_SIZES[size], seconds);
     updateText();
     draw(now);
     if (practice.finished && !summaryShown) showSummary();
@@ -654,19 +597,7 @@ export function showPractice(
   document.addEventListener('visibilitychange', hush);
 
   // Pantalla siempre encendida mientras se practica.
-  let lock: WakeLockSentinel | null = null;
-  const keepAwake = async () => {
-    if (document.visibilityState !== 'visible') return;
-    try {
-      const next = await navigator.wakeLock?.request('screen');
-      if (closed) void next?.release();
-      else lock = next ?? null;
-    } catch {
-      // Sin permiso o batería baja: la pantalla se apaga como siempre.
-    }
-  };
-  document.addEventListener('visibilitychange', keepAwake);
-  void keepAwake();
+  const letSleep = keepScreenOn();
 
   return () => {
     closed = true;
@@ -679,8 +610,7 @@ export function showPractice(
     stopKeyboard();
     sound.stopAll();
     document.removeEventListener('visibilitychange', hush);
-    document.removeEventListener('visibilitychange', keepAwake);
-    void lock?.release();
+    letSleep();
     if (document.fullscreenElement) void document.exitFullscreen();
   };
 }
