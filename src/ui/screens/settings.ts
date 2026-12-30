@@ -1,10 +1,11 @@
 import { getChannel, setChannel, type Channel } from '../../midi/connection';
 import { GOALS, readGoal, saveGoal } from '../../songs/progress';
 import { h } from '../dom';
+import { icon, type IconName } from '../icons';
 import { pianoStatus } from '../pianoStatus';
 
 export function showSettings(root: HTMLElement) {
-  const piano = pianoStatus();
+  const piano = pianoStatus('row');
 
   const channel = h(
     'select',
@@ -21,25 +22,32 @@ export function showSettings(root: HTMLElement) {
   );
   goal.value = String(readGoal());
 
+  /** Una fila: icono, nombre y a la derecha lo que se elige. */
+  const row = (name: IconName, control: HTMLSelectElement, label: string) =>
+    h(
+      'div',
+      { className: 'row' },
+      h('span', { className: 'row-icon' }, icon(name)),
+      h('label', { className: 'row-text', htmlFor: control.id, textContent: label }),
+      control,
+    );
+  const test = h(
+    'a',
+    { className: 'row', href: './prueba.html' },
+    h('span', { className: 'row-icon' }, icon('connect')),
+    h('span', { className: 'row-text', textContent: 'Prueba de conexión' }),
+    icon('back'),
+  );
+  const group = (title: string, ...rows: HTMLElement[]) =>
+    h('section', {}, h('h2', { textContent: title }), h('div', { className: 'box rows' }, ...rows));
+
   root.replaceChildren(
     h(
       'main',
-      { className: 'page' },
+      { className: 'page settings-page' },
       h('h1', { textContent: 'Ajustes' }),
-      h(
-        'section',
-        { className: 'box' },
-        h('h2', { textContent: 'Piano' }),
-        piano.element,
-        h('p', { className: 'field' }, h('label', { htmlFor: 'channel', textContent: 'Escuchar del piano' }), channel),
-        h('p', {}, h('a', { className: 'foot-link', href: './prueba.html', textContent: 'Prueba de conexión' })),
-      ),
-      h(
-        'section',
-        { className: 'box' },
-        h('h2', { textContent: 'Práctica' }),
-        h('p', { className: 'field' }, h('label', { htmlFor: 'goal', textContent: 'Meta diaria' }), goal),
-      ),
+      group('Piano', piano.element, row('keys', channel, 'Escuchar del piano'), test),
+      group('Práctica', row('chart', goal, 'Meta diaria')),
       h(
         'p',
         { className: 'muted' },

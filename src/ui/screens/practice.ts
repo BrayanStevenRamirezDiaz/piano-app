@@ -141,12 +141,13 @@ export function showPractice(
   });
   function showPause() {
     const { paused } = shown();
-    pauseButton.ariaLabel = pauseButton.title = paused ? 'Seguir' : 'Pausa';
+    pauseButton.ariaLabel = pauseButton.title = pauseButton.dataset.label = paused ? 'Seguir' : 'Pausa';
     pauseButton.ariaPressed = String(paused);
     pauseButton.replaceChildren(icon(paused ? 'play' : 'pause'));
   }
 
   const listenButton = iconButton('listen', 'Escuchar', () => (listener ? stopListening() : startListening()));
+  listenButton.dataset.label = 'Oír';
   function showListen() {
     listenButton.ariaPressed = String(!!listener);
     listenButton.title = listener ? 'Volver a practicar' : 'Escuchar';
@@ -321,6 +322,7 @@ export function showPractice(
   );
   const settingsButton = iconButton('settings', 'Ajustes', () => showSettings(settings.hidden === true));
   settingsButton.setAttribute('aria-controls', 'settings');
+  settingsButton.dataset.label = 'Ajustes';
   function showSettings(open: boolean) {
     settings.hidden = !open;
     settingsButton.ariaExpanded = String(open);
@@ -563,19 +565,20 @@ export function showPractice(
           {},
           iconButton('back', 'Volver', back),
           h('strong', { textContent: song.title }),
-          pauseButton,
-          listenButton,
-          handButton,
-          speedButton,
-          loopButton,
-          settingsButton,
+          h('div', { className: 'tools' }, pauseButton, listenButton, handButton, speedButton, loopButton, settingsButton),
         ),
         loopPanel,
         settings,
       ),
-      h('p', { className: 'rotate', textContent: 'Gira el celular para ver las teclas más grandes.' }),
       skipped > 0 && h('p', { className: 'muted', textContent: `${skipped} notas quedan fuera del teclado y no se piden.` }),
-      h('div', { className: 'lane' }, progress.element, streak, canvas),
+      h(
+        'div',
+        { className: 'lane' },
+        progress.element,
+        streak,
+        canvas,
+        h('p', { className: 'rotate', textContent: 'Gira el celular: las teclas se ven más grandes.' }),
+      ),
       h('footer', {}, message, status, score),
       summary,
     ),

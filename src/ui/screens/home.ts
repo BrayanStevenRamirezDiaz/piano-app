@@ -17,7 +17,7 @@ export interface HomeActions {
 }
 
 export function showHome(root: HTMLElement, actions: HomeActions) {
-  const piano = pianoStatus();
+  const piano = pianoStatus('chip');
   const today = todayCard();
   const level = levelCard();
   const hero = h('section', { className: 'hero box' });
@@ -60,7 +60,7 @@ export function showHome(root: HTMLElement, actions: HomeActions) {
   }
 
   // No se ve hasta tener los datos, para que nada salte al cargar.
-  const page = h('main', { className: 'page home loading' }, h('h1', { textContent: 'Piano' }), piano.element, today.element, level.element, hero, error);
+  const page = h('main', { className: 'page home loading' }, h('header', { className: 'home-head' }, h('h1', { textContent: 'Piano' }), piano.element), today.element, level.element, hero, error);
   root.replaceChildren(page);
   void refresh();
 
