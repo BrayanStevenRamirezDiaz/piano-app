@@ -47,6 +47,8 @@ export class Practice {
   paused = false;
   /** Escuchar: la canción avanza sola, sin pedir teclas. */
   listening = false;
+  /** Ritmo libre: se acepta la nota correcta aunque llegue antes de tiempo. */
+  freeTempo = false;
   /** Velocidad automática: al repetir un tramo, sube después de cada vuelta sin errores. */
   auto = false;
   /** Con saltos, el puntaje no vale para guardarlo. */
@@ -193,7 +195,8 @@ export class Practice {
 
     if (step.notes.some((n) => n.midi === midi)) {
       if (this.done.has(midi)) return 'ignored';
-      if ((step.time - this.time) / this.speed > EARLY) return 'early';
+      if (this.freeTempo) this.time = Math.max(this.time, step.time);
+      else if ((step.time - this.time) / this.speed > EARLY) return 'early';
       this.done.add(midi);
       this.hits++;
       if (this.pending().length === 0) this.completeStep(step);

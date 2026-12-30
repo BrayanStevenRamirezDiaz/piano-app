@@ -135,5 +135,6 @@ export function fingering(notes: Note[]): Map<Note, number> {
   for (const hand of ['right', 'left'] as const) {
     solve(notes.filter((n) => n.hand === hand && onKeyboard(n.midi)), hand, result);
   }
+  for (const note of notes) if (note.finger) result.set(note, note.finger);
   return result;
 }

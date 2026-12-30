@@ -8,6 +8,8 @@ export interface Note {
   start: number;
   duration: number;
   hand: Hand;
+  /** Dedo indicado (1 = pulgar). Si está, manda sobre la sugerencia. */
+  finger?: number;
 }
 
 export interface Song {

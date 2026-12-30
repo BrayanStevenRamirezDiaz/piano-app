@@ -1,4 +1,6 @@
 /** La Escuela: cada camino es una constelación con una estrella por lección. */
+import { drillDone, DRILLS, stageKey, type Drill, type Group } from '../../school/drills';
+import { CHECKED } from '../../school/hanon';
 import { LESSONS } from '../../school/lessons';
 import { loadSchool, nextLessonId, type School } from '../../school/store';
 import { spark } from '../constellation';
@@ -6,66 +8,118 @@ import { h } from '../dom';
 import { svg } from '../icons';
 import { COLOR } from '../theme';
 
-/** Las estrellas van en zigzag de izquierda a derecha. */
-const points = LESSONS.map((_, i) => ({ x: 8 + (i * 84) / (LESSONS.length - 1), y: i % 2 ? 10 : 24 }));
+/** Estrellas por fila, como mucho, y alto de cada fila en el dibujo. */
+const ROW = 7;
+const HEIGHT = 36;
 
-function path(passed: School['passed'], next: string | null) {
-  const lit = LESSONS.map((lesson) => lesson.id in passed);
+interface Point {
+  label: string;
+  lit: boolean;
+  next: boolean;
+}
+
+function path(items: Point[]) {
+  const columns = Math.min(ROW, items.length);
+  const rows = Math.ceil(items.length / columns);
+  // En zigzag; cada fila vuelve en sentido contrario, para que la línea no cruce el dibujo.
+  const points = items.map((_, i) => {
+    const row = Math.floor(i / columns);
+    const column = row % 2 ? columns - 1 - (i % columns) : i % columns;
+    return { x: 8 + (column * 84) / (columns - 1), y: row * HEIGHT + (column % 2 ? 10 : 24) };
+  });
   return svg(
     'svg',
-    { viewBox: '0 0 100 36', class: 'path', 'aria-hidden': 'true' },
+    { viewBox: `0 0 100 ${rows * HEIGHT}`, class: 'path', 'aria-hidden': 'true' },
     ...points.slice(1).map((to, i) => {
-      const both = lit[i] && lit[i + 1];
+      const both = items[i].lit && items[i + 1].lit;
       const from = points[i];
       return svg('line', { x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: both ? COLOR.gold : COLOR.muted, 'stroke-width': 0.6, opacity: both ? 0.8 : 0.45 });
     }),
     ...points.flatMap(({ x, y }, i) => {
+      const { label, lit, next } = items[i];
       const number = svg('text', { x, y: y + 11 });
-      number.textContent = String(i + 1);
+      number.textContent = label;
       return [
-        lit[i] ? svg('path', { d: spark(x, y, 5.5), fill: COLOR.gold }) : svg('circle', { cx: x, cy: y, r: 2, fill: COLOR.muted }),
+        lit ? svg('path', { d: spark(x, y, 5.5), fill: COLOR.gold }) : svg('circle', { cx: x, cy: y, r: 2, fill: COLOR.muted }),
         // La que sigue lleva un anillo.
-        ...(LESSONS[i].id === next ? [svg('circle', { cx: x, cy: y, r: 6, fill: 'none', stroke: COLOR.white, 'stroke-width': 0.8 })] : []),
+        ...(next ? [svg('circle', { cx: x, cy: y, r: 6, fill: 'none', stroke: COLOR.white, 'stroke-width': 0.8 })] : []),
         number,
       ];
     }),
   );
 }
 
-export function showSchool(root: HTMLElement, open: (id: string) => void) {
-  const content = h('div');
+const GROUPS: [Group, string][] = [
+  ['mano', 'Para empezar'],
+  ['hanon', 'Hanon'],
+  ['escala', 'Escalas'],
+  ['arpegio', 'Arpegios'],
+];
+const OFFERED = DRILLS.filter((d) => d.group !== 'hanon' || CHECKED.includes(Number(d.label)));
+
+export function showSchool(root: HTMLElement, open: (route: string) => void) {
+  const pedal = h('div');
+  const hands = h('div');
   const error = h('p', { className: 'error', ariaLive: 'polite' });
   const page = h(
     'main',
     { className: 'page school loading' },
     h('h1', { textContent: 'Escuela' }),
     h('h2', { textContent: 'Pedal' }),
-    content,
-    h('p', { className: 'muted', textContent: 'Pronto: Dedos y Teclado de memoria.' }),
+    pedal,
+    h('h2', { textContent: 'Dedos' }),
+    h('p', { className: 'muted', textContent: 'Si te duele, para.' }),
+    hands,
+    h('p', { className: 'muted', textContent: 'Pronto: Teclado de memoria.' }),
     error,
   );
   root.replaceChildren(page);
 
+  const item = (title: string, learn: string, state: string, next: boolean, route: string) =>
+    h(
+      'li',
+      {},
+      h(
+        'button',
+        { type: 'button', className: next ? 'next' : '', onclick: () => open(route) },
+        h('span', {}, h('strong', { textContent: title }), !!learn && h('small', { textContent: learn })),
+        h('span', { className: 'state', textContent: state }),
+      ),
+    );
+
+  const drillState = (drill: Drill, passed: School['passed'], next: boolean) => {
+    if (drillDone(drill, passed)) return 'Superado';
+    const stages = drill.stages.filter((s) => stageKey(drill, s) in passed).length;
+    return stages ? `${stages} de ${drill.stages.length}` : next ? 'Sigue' : '';
+  };
+
   function show({ passed }: School) {
     const next = nextLessonId(LESSONS.map((l) => l.id), passed);
-    content.replaceChildren(
-      path(passed, next),
+    pedal.replaceChildren(
+      path(LESSONS.map((l, i) => ({ label: String(i + 1), lit: l.id in passed, next: l.id === next }))),
       h(
         'ol',
         { className: 'lessons' },
-        ...LESSONS.map((lesson, i) =>
-          h(
-            'li',
-            {},
-            h(
-              'button',
-              { type: 'button', className: lesson.id === next ? 'next' : '', onclick: () => open(lesson.id) },
-              h('span', {}, h('strong', { textContent: `${i + 1}. ${lesson.title}` }), h('small', { textContent: lesson.learn })),
-              h('span', { className: 'state', textContent: lesson.id in passed ? 'Superada' : lesson.id === next ? 'Sigue' : '' }),
-            ),
-          ),
+        ...LESSONS.map((l, i) =>
+          item(`${i + 1}. ${l.title}`, l.learn, l.id in passed ? 'Superada' : l.id === next ? 'Sigue' : '', l.id === next, `leccion-${l.id}`),
         ),
       ),
+    );
+    const following = OFFERED.find((d) => !drillDone(d, passed));
+    hands.replaceChildren(
+      path(OFFERED.map((d) => ({ label: d.label, lit: drillDone(d, passed), next: d === following }))),
+      ...GROUPS.flatMap(([group, title]) => [
+        h('h3', { textContent: title }),
+        group === 'hanon' && !CHECKED.length
+          ? h('p', { className: 'muted', textContent: 'Pronto: los ejercicios de Hanon, cuando los compare con el libro.' })
+          : h(
+          'ul',
+          { className: group === 'hanon' ? 'lessons compact' : 'lessons' },
+          ...OFFERED.filter((d) => d.group === group).map((d) =>
+            item(d.title, '', drillState(d, passed, d === following), d === following, `dedos-${d.id}`),
+          ),
+        ),
+      ]),
     );
   }
 

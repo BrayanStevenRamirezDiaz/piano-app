@@ -5,10 +5,12 @@ import { autoConnect } from './midi/connection';
 import { DEFAULT_CHOICE, type PracticeChoice } from './practice/options';
 import type { Song } from './songs/model';
 import type { SongFile } from './songs/parseMidi';
+import { drillById } from './school/drills';
 import { lessonById } from './school/lessons';
 import { h } from './ui/dom';
 import { isTab, navBar } from './ui/nav';
 import { loadSong, songPicker, type Imported } from './ui/pickSong';
+import { showDrill } from './ui/screens/drill';
 import { showHome } from './ui/screens/home';
 import { showImport } from './ui/screens/import';
 import { showLesson } from './ui/screens/lesson';
@@ -78,12 +80,14 @@ function showScreen(route: string): { leave(): void; refresh?(): void } {
   }
   const lesson = route.startsWith('leccion-') && lessonById(route.slice('leccion-'.length));
   if (lesson) return { leave: showLesson(root, lesson, back, (id) => goTo(`leccion-${id}`)) };
+  const drill = route.startsWith('dedos-') && drillById(route.slice('dedos-'.length));
+  if (drill) return { leave: showDrill(root, drill, back, (id) => goTo(`dedos-${id}`)) };
   // Las cinco secciones, con el menú. Una dirección desconocida lleva a Inicio.
   const tab = isTab(route) ? route : '';
   const host = h('div');
   root.replaceChildren(host, navBar(tab, goTab));
   if (tab === 'canciones') return showLibrary(host, { open: openCard, importFile, search: () => go('buscar') });
-  if (tab === 'escuela') return showSchool(host, (id) => go(`leccion-${id}`));
+  if (tab === 'escuela') return showSchool(host, go);
   if (tab === 'progreso') return showProgress(host, openCard);
   if (tab === 'ajustes') return showSettings(host);
   return showHome(host, { open: openCard, play });
