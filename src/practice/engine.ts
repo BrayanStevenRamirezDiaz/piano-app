@@ -55,6 +55,8 @@ export class Practice {
   jumped = false;
   /** Avisa de cada compás tocado: limpio al terminarlo, o no limpio al primer error. */
   onMeasure?: (measure: number, clean: boolean) => void;
+  /** Avisa al dar cada vuelta de un tramo; `complete`: false si se saltaron notas. */
+  onLap?: (complete: boolean) => void;
   /** True si el compás por el que se va ya tuvo un error. */
   private dirty = false;
   private readonly steps: Step[] = [];
@@ -181,6 +183,7 @@ export class Practice {
       return;
     }
     if (this.auto && this.lapComplete && this.steps.length) this.speed = nextSpeed(this.speed, this.lapErrors);
+    if (this.steps.length) this.onLap?.(this.lapComplete);
     this.lapErrors = 0;
     this.lapComplete = true;
     this.dirty = false;

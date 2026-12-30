@@ -4,6 +4,7 @@ import { CHECKED } from '../../school/hanon';
 import { LESSONS } from '../../school/lessons';
 import { loadSchool, nextLessonId, type School } from '../../school/store';
 import { spark } from '../constellation';
+import { GAMES } from './memory';
 import { h } from '../dom';
 import { svg } from '../icons';
 import { COLOR } from '../theme';
@@ -57,9 +58,16 @@ const GROUPS: [Group, string][] = [
 ];
 const OFFERED = DRILLS.filter((d) => d.group !== 'hanon' || CHECKED.includes(Number(d.label)));
 
+const MEMORY = [
+  ...Object.entries(GAMES).map(([id, { title, learn }]) => ({ id, title, learn, route: `memoria-${id}` })),
+  // No es un juego aparte: se enciende dentro de un ejercicio o de una canción.
+  { id: 'apagar', title: 'Teclas que se apagan', learn: 'Se encienden en un ejercicio o en «Repetir» de una canción', route: 'dedos-mano' },
+];
+
 export function showSchool(root: HTMLElement, open: (route: string) => void) {
   const pedal = h('div');
   const hands = h('div');
+  const memory = h('div');
   const error = h('p', { className: 'error', ariaLive: 'polite' });
   const page = h(
     'main',
@@ -70,7 +78,9 @@ export function showSchool(root: HTMLElement, open: (route: string) => void) {
     h('h2', { textContent: 'Dedos' }),
     h('p', { className: 'muted', textContent: 'Si te duele, para.' }),
     hands,
-    h('p', { className: 'muted', textContent: 'Pronto: Teclado de memoria.' }),
+    h('h2', { textContent: 'Teclado de memoria' }),
+    h('p', { className: 'muted', textContent: 'Sin mirar tus manos.' }),
+    memory,
     error,
   );
   root.replaceChildren(page);
@@ -104,6 +114,19 @@ export function showSchool(root: HTMLElement, open: (route: string) => void) {
           item(`${i + 1}. ${l.title}`, l.learn, l.id in passed ? 'Superada' : l.id === next ? 'Sigue' : '', l.id === next, `leccion-${l.id}`),
         ),
       ),
+    );
+    const stars = MEMORY.map((m) => ({ ...m, lit: `memoria-${m.id}` in passed }));
+    const pending = stars.find((m) => !m.lit);
+    memory.replaceChildren(
+      path(stars.map((m, i) => ({ label: String(i + 1), lit: m.lit, next: m === pending }))),
+      h(
+        'ol',
+        { className: 'lessons' },
+        ...stars.map((m, i) =>
+          item(`${i + 1}. ${m.title}`, m.learn, m.lit ? 'Superado' : m === pending ? 'Sigue' : '', m === pending, m.route),
+        ),
+      ),
+      h('button', { type: 'button', className: 'map-button', textContent: 'Mapa de tu teclado', onclick: () => open('mapa') }),
     );
     const following = OFFERED.find((d) => !drillDone(d, passed));
     hands.replaceChildren(

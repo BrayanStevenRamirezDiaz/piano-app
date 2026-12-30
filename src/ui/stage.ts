@@ -5,7 +5,7 @@ import { drawFlash, drawNotes } from './fallingNotes';
 import { drawKeyboard } from './keyboard';
 import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from './layout';
 import { Sparks } from './sparks';
-import { spacing, type Spacing } from './spacing';
+import { spacing, type Bar, type Spacing } from './spacing';
 
 /** Milisegundos que dura el color de una tecla acertada o equivocada. */
 const FLASH = 260;
@@ -13,7 +13,8 @@ const FLASH = 260;
 type KeySize = (typeof KEY_SIZES)[number];
 
 export interface Frame {
-  practice: Practice;
+  /** Null en los juegos de memoria: solo se ve el teclado. */
+  practice: Practice | null;
   /** Teclas ya pintadas; los destellos van encima. */
   colors: Map<number, string>;
   names: boolean;
@@ -23,13 +24,18 @@ export interface Frame {
   keyHeight: number;
   /** False con movimiento reducido. */
   flashes: boolean;
+  /** Ayudas quitadas (teclas que se apagan). Sin esto se ve todo. */
+  aids?: { lights: boolean; notes: boolean; keys: boolean };
 }
+const ALL_AIDS = { lights: true, notes: true, keys: true };
 
 export function createStage(canvas: HTMLCanvasElement) {
   const flashes = new Map<number, { color: string; until: number; hit: boolean }>();
   const sparks = new Sparks();
   let view: View | null = null;
   let falling: Spacing | null = null;
+  /** Con el teclado quitado, tampoco se puede tocar. */
+  let keysShown = true;
 
   const keyboardHeight = (size: KeySize) => Math.min(size.max, canvas.clientHeight * size.share);
 
@@ -58,17 +64,23 @@ export function createStage(canvas: HTMLCanvasElement) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const { practice, colors, names, fingers, sounding, keyHeight } = frame;
+    const { practice, colors, names, fingers, sounding, keyHeight, aids = ALL_AIDS } = frame;
+    keysShown = aids.keys;
     for (const [midi, flash] of flashes) {
       if (flash.until < now) flashes.delete(midi);
       else colors.set(midi, flash.color);
     }
     const lane = height - keyHeight;
-    // Solo se recalcula al empezar otra práctica o al cambiar el alto del carril.
-    if (falling?.practice !== practice || falling.height !== lane) falling = spacing(practice, lane);
-    const bars = drawNotes(ctx, falling, view!, width, names, fingers);
+    let bars: Bar[] = [];
+    if (practice && aids.notes) {
+      // Solo se recalcula al empezar otra práctica o al cambiar el alto del carril.
+      if (falling?.practice !== practice || falling.height !== lane) falling = spacing(practice, lane);
+      bars = drawNotes(ctx, falling, view!, width, names, fingers);
+    }
+    if (!aids.keys) return;
     const keyFingers = new Map<number, number>();
-    for (const note of sounding ?? bars.filter((b) => b.state === 'ahora').map((b) => b.note)) {
+    // El número sobre la tecla diría cuál es: sin luces, tampoco.
+    for (const note of aids.lights ? (sounding ?? bars.filter((b) => b.state === 'ahora').map((b) => b.note)) : []) {
       const finger = fingers?.get(note);
       if (finger) keyFingers.set(note.midi, finger);
     }
@@ -96,7 +108,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       const keys = touch.height();
       const top = box.height - keys;
       const y = event.clientY - box.top;
-      if (!view || y < top) return;
+      if (!view || !keysShown || y < top) return;
       const x = view.left + ((event.clientX - box.left) / box.width) * (view.right - view.left);
       const midi = keyAt(x, (y - top) / keys);
       if (midi === null) return;
@@ -116,6 +128,10 @@ export function createStage(canvas: HTMLCanvasElement) {
     follow,
     draw,
     touchKeys,
+    /** Deja a la vista el tramo de esas teclas. */
+    look(midis: number[], minSpan: number) {
+      view = viewFor(midis, minSpan);
+    },
     flash(midi: number, color: string, hit: boolean) {
       flashes.set(midi, { color, until: performance.now() + FLASH, hit });
     },

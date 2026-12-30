@@ -201,6 +201,32 @@ input[type='search'] { font-size: 16px; width: 100%; }
   .drill .lesson-actions button { min-height: 44px; }
 }
 
+/* Teclado de memoria */
+.memory .lesson-say { flex-direction: column; align-items: center; }
+.ask-note { font-size: 34px; font-weight: 700; color: var(--gold); }
+.ask-note.huge { font-size: 64px; line-height: 1.1; }
+.lesson-center > button:not(.primary) { flex: none; min-height: 44px; }
+.zone { flex: none; padding: 4px 8px; }
+.zone .key-map { max-width: 480px; margin: 0 auto; }
+.key-map { display: block; width: 100%; }
+.map-button { width: 100%; margin-bottom: 16px; }
+.map-head { display: flex; align-items: center; gap: 8px; }
+.map-head h1 { margin: 0; font-size: 20px; }
+.map-page { max-width: 760px; }
+/* En vertical las teclas quedarían diminutas: el mapa se desliza de lado. */
+.map-scroll { overflow-x: auto; margin: 12px 0; }
+.map-scroll .key-map { min-width: 640px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; padding: 0; font-size: 13px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.sample { width: 18px; height: 18px; flex: none; }
+@media (orientation: landscape) {
+  .memory .lesson-say { flex-direction: row; }
+  .ask-note { font-size: 26px; }
+  .ask-note.huge { font-size: 40px; }
+  .zone { padding: 0 8px; }
+  .zone .key-map { max-width: 320px; }
+}
+
 /* La carta de una canción */
 body:has(.sheet) { overflow: hidden; }
 .sheet { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgb(7 11 32 / 0.85); }

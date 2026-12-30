@@ -9,6 +9,8 @@ import { ListenQueue, soundingNotes } from '../../practice/listen';
 import { DEFAULT_CHOICE, HANDS, SPEEDS, type PracticeChoice } from '../../practice/options';
 import { wouldLoseScore } from '../../practice/risk';
 import { addPlayed } from '../../songs/level';
+import { aids, FADE_LABELS, fadeLap, fadeWrong, LAST_LEVEL, START_FADE, type Fade } from '../../school/fading';
+import { saveLesson } from '../../school/store';
 import { bestScore, saveScore } from '../../songs/library';
 import { newAwards, syncAwards } from '../../songs/medals';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
@@ -36,6 +38,10 @@ export function showPractice(
   let speed = Math.max(0, SPEEDS.indexOf(choice.speed));
   let loop: Loop | null = null;
   let auto = false;
+  /** Teclas que se apagan, solo al repetir un tramo; null con la función apagada. */
+  let fade: Fade | null = null;
+  /** True si la vuelta empezó con ayudas quitadas: así no cambia los compases ya dominados. */
+  let fadedLap = false;
   let names = localStorage.getItem('piano.names') !== 'off';
   let size = Math.max(0, KEY_SIZES.findIndex((s) => s.id === localStorage.getItem('piano.keySize')));
   let fingersOn = localStorage.getItem('piano.fingers') !== 'off';
@@ -134,7 +140,11 @@ export function showPractice(
     listenJump = null;
     practice = new Practice(song, HANDS[hand][0], loop);
     practice.auto = auto;
-    practice.onMeasure = (measure, clean) => void saveMeasure(song.id, measure, clean).catch(console.error);
+    practice.onMeasure = (measure, clean) => {
+      if (!fadedLap) void saveMeasure(song.id, measure, clean).catch(console.error);
+    };
+    practice.onLap = fadeAfterLap;
+    startFadeLap();
     practice.speed = auto ? AUTO_SPEEDS[0] : SPEEDS[speed];
     summaryShown = false;
     summary.hidden = true;
@@ -146,6 +156,38 @@ export function showPractice(
     showListen();
     showSpeed();
   }
+
+  const fadeText = h('p', { className: 'muted', role: 'status', hidden: true });
+  const fadeButton = button('Teclas que se apagan', () => {
+    fade = fade ? null : START_FADE;
+    // Al encenderla empieza una vuelta nueva, con todas las ayudas.
+    if (fade) return restart();
+    fadedLap = false;
+    showFade();
+  });
+  fadeButton.ariaPressed = 'false';
+  function showFade() {
+    fadeButton.ariaPressed = String(!!fade);
+    fadeText.hidden = !fade;
+    if (fade) fadeText.textContent = `${FADE_LABELS[fade.level]}. No mires tus manos.`;
+  }
+  /** Empieza a contar una vuelta nueva. */
+  function startFadeLap() {
+    if (fade) fade = { ...fade, errors: 0 };
+    fadedLap = !!fade && fade.level > 0;
+    showFade();
+  }
+  function fadeAfterLap(complete: boolean) {
+    if (!fade) return;
+    if (complete) {
+      // Una vuelta entera de memoria y sin fallos enciende su estrella en la Escuela.
+      if (fade.level === LAST_LEVEL && !fade.errors) void saveLesson('memoria-apagar').catch(console.error);
+      fade = fadeLap(fade);
+    }
+    startFadeLap();
+  }
+  /** Lo que se deja ver ahora; al escuchar, todo. */
+  const help = () => aids(listener ? 0 : (fade?.level ?? 0), echo);
 
   /** Cambia lo que se ve en un botón con icono y texto. */
   const relabel = (target: HTMLButtonElement, label: string, text: string) => {
@@ -285,6 +327,7 @@ export function showPractice(
     button('−', move('from', -1)), fromLabel, button('+', move('from', 1)),
     button('−', move('to', -1)), toLabel, button('+', move('to', 1)),
     autoButton,
+    fadeButton,
     button('Quitar repetición', () => setLoop(null)),
   );
   // Con la repetición puesta, este botón muestra u oculta sus controles.
@@ -298,7 +341,10 @@ export function showPractice(
 
   function setLoop(next: Loop | null) {
     loop = next;
-    if (!loop) setAuto(false);
+    if (!loop) {
+      setAuto(false);
+      fade = null;
+    }
     loopPanel.hidden = !loop;
     loopButton.ariaPressed = String(!!loop);
     relabel(loopButton, loop ? 'Ver o quitar la repetición' : 'Repetir tramo', loop ? `${loop.from + 1}–${loop.to + 1}` : 'Repetir');
@@ -375,6 +421,10 @@ export function showPractice(
     }
     const result = summaryShown || listener ? 'ignored' : practice.press(midi);
     if (result === 'wrong') mistakes.set(measure!, (mistakes.get(measure!) ?? 0) + 1);
+    if (result === 'wrong' && fade) {
+      fade = fadeWrong(fade);
+      showFade();
+    }
     combo.add(result);
     if (result === 'hit') unsaved++;
     if (result === 'hit' || result === 'wrong') showStreak();
@@ -485,7 +535,9 @@ export function showPractice(
   function updateText() {
     const pending = listener ? [] : practice.pending();
     const list = pending.map((t) => `${noteName(t.midi).slice(0, -1)} (${HAND_COLOR[t.hand].name})`).join(' y ');
-    const next = pending.length ? `${practice.waiting ? 'Esperando' : 'Sigue'}: ${list}` : '';
+    const state = practice.waiting ? 'Esperando' : 'Sigue';
+    // Sin nombres, tampoco se dicen aquí abajo.
+    const next = pending.length ? (help().names ? `${state}: ${list}` : state) : '';
     const text = shown().paused ? 'En pausa' : listener ? 'Escuchando' : next;
     if (message.textContent !== text) message.textContent = text;
     message.dataset.midi = !listener && practice.waiting ? pending.map((t) => t.midi).join(',') : '';
@@ -500,9 +552,13 @@ export function showPractice(
     // Al escuchar se encienden las teclas que suenan; al practicar, las que hay que tocar.
     const sounding = listener ? soundingNotes(song.notes, listener.time, listener.range) : null;
     for (const note of sounding ?? []) colors.set(note.midi, HAND_COLOR[note.hand].color);
-    if (!listener) for (const target of practice.pending()) colors.set(target.midi, HAND_COLOR[target.hand].color);
+    const shownAids = help();
+    if (!listener && shownAids.lights) for (const target of practice.pending()) colors.set(target.midi, HAND_COLOR[target.hand].color);
     for (const [midi, color] of held) colors.set(midi, color);
-    stage.draw(now, { practice, colors, names, fingers, sounding, keyHeight: keyboardHeight(), flashes: !calm.matches });
+    stage.draw(now, {
+      practice, colors, names: names && shownAids.names, fingers, sounding,
+      keyHeight: keyboardHeight(), flashes: !calm.matches, aids: shownAids,
+    });
   }
 
   let frame = 0;
@@ -564,7 +620,7 @@ export function showPractice(
         canvas,
         h('p', { className: 'rotate', textContent: 'Gira el celular: las teclas se ven más grandes.' }),
       ),
-      h('footer', {}, message, status, allChannels, score),
+      h('footer', {}, message, fadeText, status, allChannels, score),
       summary,
     ),
   );

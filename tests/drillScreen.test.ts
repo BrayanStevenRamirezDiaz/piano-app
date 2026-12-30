@@ -23,6 +23,8 @@ describe('pantalla de dedos', () => {
     await vi.waitFor(() => expect(root.textContent).toContain('Arpegio de Sol'));
     find('Hanon 1').click();
     expect(opened).toEqual(['dedos-hanon-1']);
-    expect(root.textContent).toContain('Pronto: Teclado de memoria.');
+    expect(root.textContent).toContain('Teclado de memoria');
+    find('Mapa de tu teclado').click();
+    expect(opened).toEqual(['dedos-hanon-1', 'mapa']);
   });
 });

@@ -15,6 +15,7 @@ import { showHome } from './ui/screens/home';
 import { showImport } from './ui/screens/import';
 import { showLesson } from './ui/screens/lesson';
 import { showLibrary } from './ui/screens/library';
+import { GAMES, showMap, showMemory, type Game } from './ui/screens/memory';
 import { enterFullscreen, showPractice } from './ui/screens/practice';
 import { showProgress } from './ui/screens/progress';
 import { showSchool } from './ui/screens/school';
@@ -82,6 +83,9 @@ function showScreen(route: string): { leave(): void; refresh?(): void } {
   if (lesson) return { leave: showLesson(root, lesson, back, (id) => goTo(`leccion-${id}`)) };
   const drill = route.startsWith('dedos-') && drillById(route.slice('dedos-'.length));
   if (drill) return { leave: showDrill(root, drill, back, (id) => goTo(`dedos-${id}`)) };
+  const game = route.startsWith('memoria-') && route.slice('memoria-'.length);
+  if (game && Object.hasOwn(GAMES, game)) return { leave: showMemory(root, game as Game, back, goTo) };
+  if (route === 'mapa') return { leave: showMap(root, back) };
   // Las cinco secciones, con el menú. Una dirección desconocida lleva a Inicio.
   const tab = isTab(route) ? route : '';
   const host = h('div');

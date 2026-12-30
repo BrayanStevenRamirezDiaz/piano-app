@@ -3,6 +3,7 @@ import { createMetronome } from '../../audio/metronome';
 import { echoes, sound } from '../../audio/sound';
 import { onNote, onState, useAllChannels } from '../../midi/connection';
 import { listenComputerKeyboard } from '../../midi/simulated';
+import { aids, FADE_LABELS, fadeLap, fadeWrong, LAST_LEVEL, START_FADE, type Fade } from '../../school/fading';
 import { createRound, DRILLS, drillSong, STAGE_NAMES, stageKey, type Drill, type Round, type StageId } from '../../school/drills';
 import { measure } from '../../school/evenness';
 import { loadSchool, saveLesson, saveTempo, type School } from '../../school/store';
@@ -30,7 +31,10 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
   let school: School = { passed: {} };
   let tempo: Tempo = START;
   /** La vuelta en curso y su etapa; null mientras no se está tocando. */
-  let playing: { round: Round; stage: StageId; fingers: Map<Note, number> } | null = null;
+  let playing: { round: Round; stage: StageId; fingers: Map<Note, number>; faded: boolean } | null = null;
+  /** Teclas que se apagan; null con la función apagada. El nivel vale para una etapa. */
+  let fade: Fade | null = null;
+  let fadedStage: StageId | null = null;
   let looking = true;
   let echo = true;
   /** Teclas pulsadas y con qué color se pintan. */
@@ -64,7 +68,8 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
       stage.flash(midi, color, true);
       if (!calm.matches) stage.sparks.burst(midi, color);
     } else if (result === 'wrong') {
-      feedback.textContent = 'Esa no es. Busca la tecla pintada';
+      if (fade) fade = fadeWrong(fade);
+      feedback.textContent = aids(fade?.level ?? 0, echo).lights ? 'Esa no es. Busca la tecla pintada' : 'Esa no es';
       stage.flash(midi, COLOR.error, false);
     }
   }
@@ -97,6 +102,15 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
   const text = (content: string, className = '') => h('p', { textContent: content, className });
   const passed = (id: StageId) => stageKey(drill, id) in school.passed;
 
+  const fadeButton = button('Teclas que se apagan', () => {
+    fade = fade ? null : START_FADE;
+    fadedStage = null;
+    fadeButton.ariaPressed = String(!!fade);
+    look();
+    fadeButton.focus({ preventScroll: true });
+  });
+  fadeButton.ariaPressed = 'false';
+
   function look() {
     playing = null;
     looking = true;
@@ -118,6 +132,8 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
             return element;
           }),
         ),
+        fadeButton,
+        !!fade && text('Cada vuelta sin fallos quita una ayuda. Toca sin mirar tus manos.', 'muted'),
       ),
     );
   }
@@ -134,7 +150,11 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
     sound.unlock();
     looking = false;
     const round = createRound(drillSong(drill, id, tempo.bpm));
-    playing = { round, stage: id, fingers: new Map(round.practice.song.notes.map((n) => [n, n.finger!])) };
+    if (fade) fade = id === fadedStage ? { ...fade, errors: 0 } : START_FADE;
+    fadedStage = id;
+    const faded = !!fade && fade.level > 0;
+    playing = { round, stage: id, fingers: new Map(round.practice.song.notes.map((n) => [n, n.finger!])), faded };
+    prompt.textContent = faded ? `${FADE_LABELS[fade!.level]}: no mires tus manos` : 'Toca lo pintado con el dedo del número';
     held.clear();
     feedback.textContent = '';
     stage.sparks.clear();
@@ -151,13 +171,21 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
   }
 
   function result() {
-    const { round, stage: id } = playing!;
+    const { round, stage: id, faded } = playing!;
     playing = null;
     metronome.stop();
     const out = measure(round.hits, round.wrong, round.steps, 60 / tempo.bpm);
     const before = tempo.bpm;
-    tempo = nextTempo(tempo, out);
-    void saveTempo(drill.id, tempo).catch(console.error);
+    // Con ayudas apagadas la velocidad no se mueve: un fallo de memoria no es de los dedos.
+    if (!faded) {
+      tempo = nextTempo(tempo, out);
+      void saveTempo(drill.id, tempo).catch(console.error);
+    }
+    if (fade) {
+      // Una vuelta entera de memoria y sin fallos enciende su estrella.
+      if (fade.level === LAST_LEVEL && !fade.errors) void saveLesson('memoria-apagar').catch(console.error);
+      fade = fadeLap(fade);
+    }
     if (out.good) {
       school.passed[stageKey(drill, id)] = Date.now();
       void saveLesson(stageKey(drill, id)).catch(console.error);
@@ -165,8 +193,9 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
     const pause = rest.due;
     if (pause) rest.reset();
     const following = drill.stages.find((s) => !passed(s));
-    const speed =
-      tempo.bpm > before
+    const speed = faded
+      ? 'La velocidad no cambia mientras hay ayudas apagadas.'
+      : tempo.bpm > before
         ? `Subimos la velocidad a ${tempo.bpm}.`
         : tempo.bpm < before
           ? `Bajamos la velocidad a ${tempo.bpm}.`
@@ -184,6 +213,7 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
         text(`Tiempo: ${time}. Fuerza: ${force}.`),
         text(out.tip),
         text(speed, 'muted'),
+        !!fade && text(`La próxima vuelta: ${FADE_LABELS[fade.level].toLowerCase()}.`),
         pause && text('Llevas un rato: descansa un minuto y sacude las manos.', 'bad'),
         button('Repetir', () => play(id), out.good ? '' : 'primary'),
         !!following && following !== id && button(`Sigue: ${STAGE_NAMES[following]}`, () => play(following), out.good ? 'primary' : ''),
@@ -205,10 +235,14 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
       practice.advance(elapsed);
       stage.sparks.advance(elapsed);
       stage.follow(practice, KEYS, elapsed);
+      const help = aids(fade?.level ?? 0, echo);
       const colors = new Map<number, string>();
-      for (const { midi, hand } of practice.pending()) colors.set(midi, HAND_COLOR[hand].color);
+      if (help.lights) for (const { midi, hand } of practice.pending()) colors.set(midi, HAND_COLOR[hand].color);
       for (const [midi, color] of held) colors.set(midi, color);
-      stage.draw(now, { practice, colors, names: true, fingers, sounding: null, keyHeight: keyboardHeight(), flashes: !calm.matches });
+      stage.draw(now, {
+        practice, colors, names: help.names, fingers, sounding: null,
+        keyHeight: keyboardHeight(), flashes: !calm.matches, aids: help,
+      });
       if (round.done) result();
     }
     frame = requestAnimationFrame(tick);
