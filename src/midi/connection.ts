@@ -32,6 +32,15 @@ export function onNote(listener: (e: NoteEvent) => void): () => void {
   return () => noteListeners.delete(listener);
 }
 
+/** Nombres de los pianos conectados, para rehacer el aviso al quitar una advertencia. */
+let connected = '';
+
+/** El piano manda las notas por otro canal: desde ahora se oyen todos. */
+export function useAllChannels(): void {
+  setChannel('all');
+  if (state.kind === 'warning') setState({ kind: 'connected', text: `Piano conectado: ${connected}` });
+}
+
 export async function connect(): Promise<void> {
   if (state.kind === 'pending' || isOpen(state)) return;
   if (!window.isSecureContext || !navigator.requestMIDIAccess) {
@@ -42,7 +51,7 @@ export async function connect(): Promise<void> {
     let heardMainChannel = false;
     listen(await navigator.requestMIDIAccess(), {
       onDevices: (devices) => {
-        const connected = devices.map((d) => d.name).join(', ');
+        connected = devices.map((d) => d.name).join(', ');
         setState(
           devices.length
             ? { kind: 'connected', text: `Piano conectado: ${connected}` }
@@ -54,7 +63,7 @@ export async function connect(): Promise<void> {
         if (getChannel() === '1' && event.channel !== 1) {
           // Solo se avisa si por el canal 1 no ha llegado nada: entonces el piano usa otro.
           if (!heardMainChannel) {
-            setState({ kind: 'warning', text: `Llegan notas por el canal ${event.channel}: cámbialo en Ajustes` });
+            setState({ kind: 'warning', text: `Llegan notas por el canal ${event.channel}: elige “Todos los canales”` });
           }
           return;
         }

@@ -201,11 +201,14 @@ body:has(.sheet) { overflow: hidden; }
 .practice > p { padding: 0 8px 4px; }
 /* Los paneles flotan sobre el carril, para no quitarle alto. */
 .panel { position: absolute; top: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-.panel button:not([aria-pressed='true']) { background: var(--lane); }
+.panel button:not([aria-pressed='true'], .primary) { background: var(--lane); }
 /* Deja libre la zona de toque de la barra de avance. */
 .loop { top: calc(100% + 44px); left: 8px; font-size: 13px; }
 .settings { right: 8px; z-index: 1; max-width: 380px; max-height: calc(100dvh - 60px); overflow: auto; }
 .settings button { flex: 1 1 150px; justify-content: flex-start; }
+.ask { left: 8px; right: 8px; margin: 0 auto; top: calc(100% + 44px); max-width: 460px; justify-content: center; z-index: 1; }
+.ask p { flex: 1 1 200px; font-weight: 600; font-size: 14px; }
+.ask button { flex: none; }
 .lane { flex: 1; min-height: 0; position: relative; }
 .stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; background: var(--lane); }
 /* Se ve delgada, pero la zona de toque mide 44 píxeles y tapa solo el borde del carril. */

@@ -1,12 +1,13 @@
 import { echoes, sound } from '../../audio/sound';
 import { Combo } from '../../practice/combo';
-import { connect, isOpen, onNote, onState } from '../../midi/connection';
+import { connect, isOpen, onNote, onState, useAllChannels } from '../../midi/connection';
 import { noteName } from '../../midi/notes';
 import { listenComputerKeyboard } from '../../midi/simulated';
 import { AUTO_SPEEDS, Practice, type Loop } from '../../practice/engine';
 import { fingering } from '../../practice/fingering';
 import { ListenQueue, soundingNotes } from '../../practice/listen';
 import { DEFAULT_CHOICE, HANDS, SPEEDS, type PracticeChoice } from '../../practice/options';
+import { wouldLoseScore } from '../../practice/risk';
 import { addPlayed } from '../../songs/level';
 import { bestScore, saveScore } from '../../songs/library';
 import { newAwards, syncAwards } from '../../songs/medals';
@@ -108,7 +109,32 @@ export function showPractice(
     queue.reset();
   }
 
+  // Preguntas cortas encima del carril: un confirm() del navegador sacaría de la pantalla completa.
+  let askTimer = 0;
+  let answer = () => {};
+  const askText = h('p', { role: 'status' });
+  const closeAsk = () => {
+    clearTimeout(askTimer);
+    ask.hidden = true;
+  };
+  const askYes = button('', () => {
+    closeAsk();
+    answer();
+  }, 'primary');
+  const ask = h('div', { className: 'panel ask', hidden: true }, askText, askYes, button('No', closeAsk));
+  /** Hace `action` enseguida, o pregunta antes si borraría el puntaje de esta vuelta. */
+  function unlessRisky(text: string, yes: string, action: () => void) {
+    if (!wouldLoseScore(practice)) return action();
+    askText.textContent = text;
+    askYes.textContent = yes;
+    answer = action;
+    ask.hidden = false;
+    clearTimeout(askTimer);
+    askTimer = window.setTimeout(closeAsk, 6000);
+  }
+
   function restart() {
+    closeAsk();
     saveTime(); // Antes de que la racha de aciertos vuelva a cero.
     silence();
     listener = null;
@@ -195,13 +221,17 @@ export function showPractice(
     if (listener) listenJump = measure;
     showPause();
   }
-  const progress = progressBar(song, jump);
+  const progress = progressBar(song, (measure) =>
+    unlessRisky(`¿Ir al compás ${measure + 1}? Este puntaje no se guardará.`, 'Saltar', () => jump(measure)),
+  );
 
-  const handButton = iconButton('hands', HANDS[hand][1], () => {
-    hand = (hand + 1) % HANDS.length;
-    relabel(handButton, HANDS[hand][1], HANDS[hand][2]);
-    restart();
-  }, HANDS[hand][2]);
+  const handButton = iconButton('hands', HANDS[hand][1], () =>
+    unlessRisky('¿Cambiar de mano? Empiezas de nuevo.', 'Cambiar', () => {
+      hand = (hand + 1) % HANDS.length;
+      relabel(handButton, HANDS[hand][1], HANDS[hand][2]);
+      restart();
+    }),
+  HANDS[hand][2]);
   const speedButton = iconButton('speed', 'Velocidad', () => {
     // Elegir la velocidad a mano apaga la automática y sigue desde la que se veía.
     if (auto) {
@@ -262,11 +292,15 @@ export function showPractice(
     button('−', move('from', -1)), fromLabel, button('+', move('from', 1)),
     button('−', move('to', -1)), toLabel, button('+', move('to', 1)),
     autoButton,
+    button('Quitar repetición', () => setLoop(null)),
   );
+  // Con la repetición puesta, este botón muestra u oculta sus controles.
   const loopButton = iconButton('repeat', 'Repetir tramo', () => {
-    if (loop) return setLoop(null);
+    if (loop) return void (loopPanel.hidden = !loopPanel.hidden);
     const from = shown().measure;
-    setLoop({ from, to: Math.min(lastMeasure, from + 1) });
+    unlessRisky('¿Repetir desde aquí? Empiezas de nuevo.', 'Repetir', () =>
+      setLoop({ from, to: Math.min(lastMeasure, from + 1) }),
+    );
   }, 'Repetir');
 
   function setLoop(next: Loop | null) {
@@ -274,6 +308,7 @@ export function showPractice(
     if (!loop) setAuto(false);
     loopPanel.hidden = !loop;
     loopButton.ariaPressed = String(!!loop);
+    relabel(loopButton, loop ? 'Ver o quitar la repetición' : 'Repetir tramo', loop ? `${loop.from + 1}–${loop.to + 1}` : 'Repetir');
     if (loop) {
       fromLabel.textContent = `Desde ${loop.from + 1}`;
       toLabel.textContent = `Hasta ${loop.to + 1}`;
@@ -310,6 +345,9 @@ export function showPractice(
     void connect();
   }, 'Conectar piano');
 
+  const allChannels = button('Escuchar todos los canales', useAllChannels, 'primary');
+  allChannels.hidden = true;
+
   const settings = h(
     'div',
     { className: 'panel settings', id: 'settings', hidden: true },
@@ -330,6 +368,9 @@ export function showPractice(
   showSettings(false);
 
   function press(midi: number) {
+    // Se sigue tocando: los paneles se quitan de encima de las notas.
+    closeAsk();
+    loopPanel.hidden = true;
     const target = practice.pending().find((t) => t.midi === midi);
     const measure = practice.askedMeasure;
     if (!summaryShown && !listener && !practice.paused) {
@@ -463,7 +504,7 @@ export function showPractice(
     const text = shown().paused ? 'En pausa' : listener ? 'Escuchando' : next;
     if (message.textContent !== text) message.textContent = text;
     message.dataset.midi = !listener && practice.waiting ? pending.map((t) => t.midi).join(',') : '';
-    const total = `${practice.hits} aciertos, ${practice.errors} errores`;
+    const total = `${practice.hits} ${practice.hits === 1 ? 'acierto' : 'aciertos'}, ${practice.errors} ${practice.errors === 1 ? 'error' : 'errores'}`;
     if (score.textContent !== total) score.textContent = total;
   }
 
@@ -569,6 +610,7 @@ export function showPractice(
         ),
         loopPanel,
         settings,
+        ask,
       ),
       skipped > 0 && h('p', { className: 'muted', textContent: `${skipped} notas quedan fuera del teclado y no se piden.` }),
       h(
@@ -579,7 +621,7 @@ export function showPractice(
         canvas,
         h('p', { className: 'rotate', textContent: 'Gira el celular: las teclas se ven más grandes.' }),
       ),
-      h('footer', {}, message, status, score),
+      h('footer', {}, message, status, allChannels, score),
       summary,
     ),
   );
@@ -598,6 +640,7 @@ export function showPractice(
     status.title = state.text;
     status.className = `status ${state.kind}`;
     connectButton.hidden = isOpen(state);
+    allChannels.hidden = state.kind !== 'warning';
     echo = echoes(state);
     if (state.kind === 'empty') held.clear();
   });
@@ -627,6 +670,7 @@ export function showPractice(
 
   return () => {
     closed = true;
+    clearTimeout(askTimer);
     // También al salir a medias: lo ganado se guarda antes de que se pueda borrar la canción.
     void saveTime().then(readAwards);
     cancelAnimationFrame(frame);
