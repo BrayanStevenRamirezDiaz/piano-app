@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO } from '../src/songs/demo';
 import type { Note, Song } from '../src/songs/model';
-import { constellation, litStars, MAX_STARS, songColor } from '../src/ui/constellation';
+import { constellation, litStars, MAX_STARS, newStars, songColor } from '../src/ui/constellation';
 
 const note = (midi: number, start: number, hand: Note['hand'] = 'right'): Note => ({ midi, start, duration: 0.5, hand });
 /** Una nota por compás de un segundo. */
@@ -69,5 +69,18 @@ describe('constelación de una canción', () => {
   it('cada canción tiene siempre el mismo color', () => {
     expect(songColor('abc')).toBe(songColor('abc'));
     expect(new Set(['a', 'b', 'c', 'd', 'e', 'f'].map(songColor)).size).toBeGreaterThan(1);
+  });
+});
+
+describe('estrellas nuevas', () => {
+  const stars = [
+    { x: 0, y: 0, measures: [0] },
+    { x: 1, y: 0, measures: [1, 2] },
+    { x: 2, y: 0, measures: [3] },
+  ];
+
+  it('son las que se encendieron en esta vuelta', () => {
+    expect(newStars(stars, [0], [0, 1, 2])).toEqual([false, true, false]);
+    expect(newStars(stars, [], [])).toEqual([false, false, false]);
   });
 });

@@ -1,4 +1,5 @@
 import { echoes, sound } from '../../audio/sound';
+import { Combo } from '../../practice/combo';
 import { connect, isOpen, onNote, onState } from '../../midi/connection';
 import { noteName } from '../../midi/notes';
 import { listenComputerKeyboard } from '../../midi/simulated';
@@ -6,17 +7,19 @@ import { AUTO_SPEEDS, Practice, type Loop } from '../../practice/engine';
 import { fingering } from '../../practice/fingering';
 import { ListenQueue, soundingNotes } from '../../practice/listen';
 import { DEFAULT_CHOICE, HANDS, SPEEDS, type PracticeChoice } from '../../practice/options';
-import { saveScore } from '../../songs/library';
+import { bestScore, saveScore } from '../../songs/library';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
-import { ActiveTime, addPracticeTime, markPlayed, readGoal, saveMeasure, stars } from '../../songs/progress';
+import { ActiveTime, addPracticeTime, liveStars, loadProgress, markPlayed, readGoal, saveMeasure } from '../../songs/progress';
 import { button, h } from '../dom';
 import { drawFlash, drawNotes } from '../fallingNotes';
-import { icon, iconButton, starRow } from '../icons';
+import { icon, iconButton } from '../icons';
 import { drawKeyboard } from '../keyboard';
 import { KEY_SIZES, keyAt, viewFor, WHITE_KEYS, type View } from '../layout';
 import { progressBar } from '../progressBar';
+import { Sparks } from '../sparks';
 import { spacing, type Spacing } from '../spacing';
 import { COLOR, HAND_COLOR } from '../theme';
+import { resultScreen } from './result';
 
 /** Milisegundos que dura el color de una tecla acertada o equivocada. */
 const FLASH = 260;
@@ -61,12 +64,32 @@ export function showPractice(
   const flashes = new Map<number, { color: string; until: number; hit: boolean }>();
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const lastMeasure = song.measures.length - 1;
+  const combo = new Combo();
+  const sparks = new Sparks();
+  /** Compases limpios que había al empezar esta vuelta, para resaltar las estrellas nuevas. */
+  let cleanBefore: Promise<number[] | undefined>;
+  let closed = false;
 
   const canvas = h('canvas', { className: 'stage', role: 'img', ariaLabel: 'Notas que caen sobre el teclado' });
   const message = h('p', { className: 'message', ariaLive: 'polite' });
   const score = h('p', { className: 'muted' });
   const status = h('p', { className: 'status', role: 'status' });
   const summary = h('div', { className: 'summary', hidden: true });
+  const streak = h('p', { className: 'combo', hidden: true });
+
+  const readClean = () =>
+    loadProgress(song.id)
+      .then((progress) => progress?.clean ?? [])
+      .catch((cause) => void console.error(cause));
+
+  function showStreak() {
+    const { current } = combo;
+    // Con uno solo todavía no es una racha.
+    streak.hidden = current < 2;
+    if (current < 2) return;
+    streak.textContent = `${current} seguidos`;
+    if (!calm.matches) streak.animate?.([{ transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 180);
+  }
 
   /** La práctica que se ve ahora: la de escuchar o la de tocar. */
   const shown = () => listener ?? practice;
@@ -87,6 +110,10 @@ export function showPractice(
     practice.speed = auto ? AUTO_SPEEDS[0] : SPEEDS[speed];
     summaryShown = false;
     summary.hidden = true;
+    combo.reset();
+    showStreak();
+    sparks.clear();
+    cleanBefore = readClean();
     showPause();
     showListen();
     showSpeed();
@@ -120,6 +147,7 @@ export function showPractice(
     silence();
     held.clear();
     flashes.clear();
+    sparks.clear();
     // Suenan las dos manos, desde el compás por el que vas.
     listener = new Practice(song, 'both', loop);
     listener.listening = true;
@@ -142,6 +170,7 @@ export function showPractice(
   function jump(measure: number) {
     silence();
     flashes.clear();
+    sparks.clear();
     if (loop && (measure < loop.from || measure > loop.to)) {
       const listening = listener?.paused;
       const { paused } = practice;
@@ -301,6 +330,9 @@ export function showPractice(
     }
     const result = summaryShown || listener ? 'ignored' : practice.press(midi);
     if (result === 'wrong') mistakes.set(measure!, (mistakes.get(measure!) ?? 0) + 1);
+    combo.add(result);
+    if (result === 'hit' || result === 'wrong') showStreak();
+    if (result === 'hit' && !calm.matches) sparks.burst(midi, HAND_COLOR[target!.hand].color);
     const colors = target && HAND_COLOR[target.hand];
     held.set(midi, result === 'wrong' ? COLOR.error : (colors?.shade ?? COLOR.muted));
     if (result === 'hit' || result === 'wrong') {
@@ -361,30 +393,34 @@ export function showPractice(
     counted = false;
     saveTime();
     showSettings(false);
-    const results = practice.results();
-    if (practice.savesScore) void saveScore(song.id, results.percent).catch(console.error);
-    const line = (label: string, value: string) => h('p', {}, h('span', { textContent: label }), h('strong', { textContent: value }));
+    const run = practice;
+    const results = run.results();
+    const { savesScore, jumped } = run;
+    // El récord se compara con lo que había antes de guardar este puntaje.
+    const best = bestScore(song.id)
+      .then(async (old) => {
+        if (savesScore) await saveScore(song.id, results.percent);
+        return { old };
+      })
+      .catch((cause) => void console.error(cause));
     const worst = results.hardest[0];
-    summary.replaceChildren(
-      h('h2', { textContent: 'Canción terminada' }),
-      practice.savesScore
-        ? starRow(stars(results.percent), 'pop')
-        : h('p', { className: 'muted', textContent: 'Las estrellas se ganan con las dos manos, sin repetir ni saltar.' }),
-      h('p', { className: 'big', textContent: `${results.percent}%` }),
-      h('p', { className: 'muted', textContent: `notas acertadas a la primera, ${results.errors} errores` }),
-      ...(practice.jumped ? [h('p', { className: 'muted', textContent: 'Saltaste compases: este puntaje no se guarda.' })] : []),
-      ...(results.right === null ? [] : [line('Mano derecha', `${results.right}%`)]),
-      ...(results.left === null ? [] : [line('Mano izquierda', `${results.left}%`)]),
-      ...(worst === undefined
-        ? []
-        : [
-            line('Más difícil', results.hardest.map((m) => `compás ${m + 1}`).join(' y ')),
-            button('Practicar ese tramo', () => setLoop({ from: worst, to: Math.min(lastMeasure, worst + 1) }), 'primary'),
-          ]),
-      button('Otra vez', restart),
-      button('Canciones', toSongs),
-    );
-    summary.hidden = false;
+    void Promise.all([best, cleanBefore, readClean()]).then(([found, before, after]) => {
+      // Mientras se leía se pudo empezar otra vuelta o salir.
+      if (closed || practice !== run || !summaryShown) return;
+      summary.replaceChildren(
+        resultScreen(
+          song,
+          { results, savesScore, jumped, best: found?.old, streak: combo.best, before, after: after ?? [] },
+          {
+            again: restart,
+            practiceWorst: () => setLoop({ from: worst, to: Math.min(lastMeasure, worst + 1) }),
+            songs: toSongs,
+          },
+        ),
+      );
+      summary.scrollTop = 0;
+      summary.hidden = false;
+    });
   }
 
   function updateText() {
@@ -449,6 +485,7 @@ export function showPractice(
       }
     }
     drawKeyboard(ctx, view!, width, lane, height - lane, colors, names, keyFingers);
+    sparks.draw(ctx, view!, width, lane - 3);
   }
 
   let frame = 0;
@@ -470,7 +507,10 @@ export function showPractice(
     clock.tick(seconds, now / 1000, !listener && !summaryShown && !practice.paused && !practice.finished);
     if (clock.pending >= SAVE_EVERY) saveTime();
     const { time, measure } = shown();
-    progress.update(Math.max(time, song.measures[measure]), measure, mistakes);
+    // Con un salto pendiente desde Escuchar, ya no se va a guardar.
+    const earned = liveStars(practice.results(), practice.savesScore && listenJump === null);
+    progress.update(Math.max(time, song.measures[measure]), measure, mistakes, earned);
+    sparks.advance(seconds);
     showSpeed();
     moveView(seconds);
     updateText();
@@ -504,7 +544,7 @@ export function showPractice(
       ),
       h('p', { className: 'rotate', textContent: 'Gira el celular para ver las teclas más grandes.' }),
       skipped > 0 && h('p', { className: 'muted', textContent: `${skipped} notas quedan fuera del teclado y no se piden.` }),
-      h('div', { className: 'lane' }, progress.element, canvas),
+      h('div', { className: 'lane' }, progress.element, streak, canvas),
       h('footer', {}, message, status, score),
       summary,
     ),
@@ -538,7 +578,6 @@ export function showPractice(
 
   // Pantalla siempre encendida mientras se practica.
   let lock: WakeLockSentinel | null = null;
-  let closed = false;
   const keepAwake = async () => {
     if (document.visibilityState !== 'visible') return;
     try {

@@ -54,6 +54,12 @@ export function litStars(stars: Star[], clean: number[]): boolean[] {
   return stars.map((star) => star.measures.every((m) => done.has(m)));
 }
 
+/** Las que se encendieron entre un momento y otro. */
+export function newStars(stars: Star[], before: number[], after: number[]): boolean[] {
+  const was = litStars(stars, before);
+  return litStars(stars, after).map((lit, i) => lit && !was[i]);
+}
+
 const hash = (text: string) => [...text].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 export const songColor = (id: string) => SONG_COLORS[hash(id) % SONG_COLORS.length];
@@ -62,9 +68,11 @@ export const songColor = (id: string) => SONG_COLORS[hash(id) % SONG_COLORS.leng
 const spark = (x: number, y: number, r: number) =>
   `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`;
 
-export function constellationSvg(song: Song, clean: number[]): SVGSVGElement {
+/** `before`: compases limpios de antes; las estrellas encendidas desde entonces se resaltan. */
+export function constellationSvg(song: Song, clean: number[], before?: number[]): SVGSVGElement {
   const stars = constellation(song);
   const lit = litStars(stars, clean);
+  const fresh = before && newStars(stars, before, clean);
   const color = songColor(song.id);
   let seed = hash(song.id);
   const random = () => (seed = (seed * 48271) % 2147483647 || 1) % 100;
@@ -92,6 +100,10 @@ export function constellationSvg(song: Song, clean: number[]): SVGSVGElement {
         ? [
             svg('circle', { cx: x, cy: y, r: 7, fill: COLOR.gold, opacity: 0.2 }),
             svg('path', { d: spark(x, y, 8), fill: COLOR.gold }),
+            // La nueva lleva además un anillo, para que no dependa solo del color.
+            ...(fresh?.[i]
+              ? [svg('circle', { class: 'fresh', cx: x, cy: y, r: 10, fill: 'none', stroke: COLOR.white, 'stroke-width': 1.2 })]
+              : []),
           ]
         : [svg('circle', { cx: x, cy: y, r: 2.8, fill: color })],
     ),

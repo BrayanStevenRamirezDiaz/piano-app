@@ -7,7 +7,9 @@ import {
   addSeconds,
   dayKey,
   difficulty,
+  isRecord,
   lastPlayedText,
+  liveStars,
   loadDays,
   loadProgress,
   markPlayed,
@@ -193,5 +195,30 @@ describe('guardar el progreso', () => {
     await addPracticeTime(5, day(2026, 5, 10), 10);
     await deleteSong('t');
     expect([...store.keys()].sort()).toEqual(['best:otra', 'day:2026-05-10']);
+  });
+});
+
+describe('estrellas en curso', () => {
+  const results = (percent: number) => ({ percent, right: percent, left: null });
+
+  it('son las que se ganarían terminando con la precisión que se lleva', () => {
+    expect([100, 95, 94, 80, 79, 0].map((p) => liveStars(results(p), true))).toEqual([3, 3, 2, 2, 1, 1]);
+  });
+
+  it('no salen antes del primer paso tocado', () => {
+    expect(liveStars({ percent: 0, right: null, left: null }, true)).toBeNull();
+  });
+
+  it('no salen si el puntaje no se va a guardar', () => {
+    expect(liveStars(results(100), false)).toBeNull();
+  });
+});
+
+describe('nuevo récord', () => {
+  it('hace falta superar un puntaje que ya estaba guardado', () => {
+    expect(isRecord(90, 80)).toBe(true);
+    expect(isRecord(80, 80)).toBe(false);
+    expect(isRecord(70, 80)).toBe(false);
+    expect(isRecord(100, undefined)).toBe(false);
   });
 });

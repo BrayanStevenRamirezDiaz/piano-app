@@ -41,3 +41,16 @@ describe('barra de avance', () => {
     expect(seek.mock.calls.flat()).toEqual([2, 0, 3, 0]);
   });
 });
+
+describe('estrellas en la barra', () => {
+  it('muestra las que se llevan y se esconde cuando no cuentan', () => {
+    const bar = progressBar(SONG, () => {});
+    const row = () => bar.element.querySelector<HTMLElement>('.progress-stars')!;
+    expect(row().hidden).toBe(true);
+    bar.update(2, 1, new Map(), 2);
+    expect(row().hidden).toBe(false);
+    expect(row().querySelectorAll('.on')).toHaveLength(2);
+    bar.update(2, 1, new Map(), null);
+    expect(row().hidden).toBe(true);
+  });
+});

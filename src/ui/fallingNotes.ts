@@ -26,6 +26,35 @@ function glow(): HTMLCanvasElement {
   return glowImage;
 }
 
+let skyImage: HTMLCanvasElement | null = null;
+let skySize = '';
+
+/** Cielo quieto y muy tenue. Se dibuja una vez por tamaño y después solo se copia. */
+function sky(width: number, height: number): HTMLCanvasElement {
+  const ratio = window.devicePixelRatio || 1;
+  const size = `${width} ${height} ${ratio}`;
+  if (skyImage && skySize === size) return skyImage;
+  skySize = size;
+  skyImage = document.createElement('canvas');
+  skyImage.width = Math.max(1, Math.round(width * ratio));
+  skyImage.height = Math.max(1, Math.round(height * ratio));
+  const ctx = skyImage.getContext('2d', { alpha: false })!;
+  ctx.scale(ratio, ratio);
+  ctx.fillStyle = COLOR.lane;
+  ctx.fillRect(0, 0, width, height);
+  // Siempre las mismas estrellas.
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  ctx.fillStyle = COLOR.muted;
+  for (let i = Math.round((width * height) / 2600); i > 0; i--) {
+    ctx.globalAlpha = 0.1 + random() * 0.25;
+    ctx.beginPath();
+    ctx.arc(random() * width, random() * height, 0.4 + random() * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return skyImage;
+}
+
 /** El número de dedo, en un círculo claro para que se lea sobre cualquier color. */
 export function drawFinger(ctx: CanvasRenderingContext2D, finger: number, x: number, y: number): void {
   ctx.fillStyle = COLOR.white;
@@ -73,8 +102,7 @@ export function drawNotes(
   ctx.beginPath();
   ctx.rect(0, 0, width, height);
   ctx.clip();
-  ctx.fillStyle = COLOR.lane;
-  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(sky(width, height), 0, 0, width, height);
 
   // Una guía tenue en cada Do, para ubicar las octavas.
   ctx.fillStyle = COLOR.panel;

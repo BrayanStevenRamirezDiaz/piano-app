@@ -77,6 +77,18 @@ export class ActiveTime {
 export const stars = (percent: number | undefined) =>
   percent === undefined ? 0 : percent >= 95 ? 3 : percent >= 80 ? 2 : 1;
 
+/**
+ * Las estrellas que se ganarían terminando con la precisión que se lleva. `null`: no se muestran,
+ * porque el puntaje no se va a guardar o todavía no se ha completado ningún paso.
+ */
+export const liveStars = (
+  results: { percent: number; right: number | null; left: number | null },
+  savesScore: boolean,
+) => (savesScore && (results.right !== null || results.left !== null) ? stars(results.percent) : null);
+
+/** Récord solo si supera un puntaje que ya estaba: la primera vez no hay nada que superar. */
+export const isRecord = (percent: number, best: number | undefined) => best !== undefined && percent > best;
+
 /** Porcentaje de compases con notas que salieron limpios la última vez. */
 export function mastery(song: Song, clean: number[]): number {
   const measures = new Set(song.notes.filter((n) => onKeyboard(n.midi)).map((n) => measureAt(song, n.start)));
