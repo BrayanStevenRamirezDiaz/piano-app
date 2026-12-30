@@ -37,6 +37,7 @@ const PATHS = {
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6',
   chart: 'M5 20v-7M12 20V5M19 20v-10M3 20h18',
   close: 'M6 6l12 12M18 6L6 18',
+  school: 'M12 4l10 5-10 5L2 9zM6 11.5V17c3 2.5 9 2.5 12 0v-5.5',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
   stop: 'M7 7h10v10H7z',
   medal: 'M12 9a6 6 0 110 12 6 6 0 010-12zM8.5 10L5 3h5l2 6M15.5 10L19 3h-5l-2 6',

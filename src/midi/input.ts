@@ -6,6 +6,12 @@ export interface NoteEvent {
   channel: number;
 }
 
+export interface PedalEvent {
+  down: boolean;
+  /** Canal MIDI, de 1 a 16. */
+  channel: number;
+}
+
 export interface Device {
   id: string;
   name: string;
@@ -15,6 +21,7 @@ export interface Device {
 export interface MidiHandlers {
   onDevices(devices: Device[]): void;
   onNote(event: NoteEvent): void;
+  onPedal?(event: PedalEvent): void;
   /** Todo mensaje de canal tal como llega, para diagnóstico. */
   onRaw?(data: Uint8Array): void;
 }
@@ -29,6 +36,12 @@ export function parseMidiMessage(data: ArrayLike<number>): NoteEvent | null {
   return { type, midi: data[1], velocity: data[2], channel: (data[0] & 0x0f) + 1 };
 }
 
+/** El pedal de sostener es el control 64. Devuelve null si el mensaje es otra cosa. */
+export function parsePedalMessage(data: ArrayLike<number>): PedalEvent | null {
+  if (data.length < 3 || (data[0] & 0xf0) !== 0xb0 || data[1] !== 64) return null;
+  return { down: data[2] >= 64, channel: (data[0] & 0x0f) + 1 };
+}
+
 /** Escucha todas las entradas, también las que se conecten después. */
 export function listen(access: MIDIAccess, handlers: MidiHandlers): void {
   const receive = (message: MIDIMessageEvent) => {
@@ -38,6 +51,8 @@ export function listen(access: MIDIAccess, handlers: MidiHandlers): void {
     handlers.onRaw?.(data);
     const note = parseMidiMessage(data);
     if (note) handlers.onNote(note);
+    const pedal = parsePedalMessage(data);
+    if (pedal) handlers.onPedal?.(pedal);
   };
 
   const bind = () => {

@@ -240,6 +240,37 @@ describe('sonido', () => {
     for (let i = 0; i < 100; i++) expect(audio.level(i, i + 0.1)).toBeCloseTo(MASTER);
   });
 
+  it('con el pedal pisado las notas soltadas siguen sonando', async () => {
+    const { audio, sound } = await ready();
+    sound.pedal(true);
+    sound.press(60);
+    sound.release(60);
+    expect(audio.level(0, 1)).toBeCloseTo(MASTER);
+    audio.context.currentTime = 1;
+    sound.pedal(false);
+    expect(audio.level(0, 1 + RELEASE)).toBeCloseTo(0);
+  });
+
+  it('subir el pedal no apaga la tecla que sigue pulsada', async () => {
+    const { audio, sound } = await ready();
+    sound.press(60);
+    sound.pedal(true);
+    sound.pedal(false);
+    expect(audio.level(0, 1)).toBeCloseTo(MASTER);
+  });
+
+  it('parar todo apaga lo que sostenía el pedal y lo suelta', async () => {
+    const { audio, sound } = await ready();
+    sound.pedal(true);
+    sound.press(60);
+    sound.release(60);
+    sound.stopAll();
+    expect(audio.level(0, 1)).toBe(0);
+    sound.press(62);
+    sound.release(62);
+    expect(audio.level(1, 1)).toBeCloseTo(0);
+  });
+
   it('las teclas de la pantalla suenan solo sin piano', () => {
     expect(echoes({ kind: 'idle', text: '' })).toBe(true);
     expect(echoes({ kind: 'error', text: '' })).toBe(true);

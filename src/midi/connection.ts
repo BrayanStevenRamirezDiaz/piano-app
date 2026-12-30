@@ -32,6 +32,27 @@ export function onNote(listener: (e: NoteEvent) => void): () => void {
   return () => noteListeners.delete(listener);
 }
 
+/** `down`: ya corregido si el pedal llega al revés; `raw`: tal como lo mandó el piano. */
+type PedalListener = (down: boolean, raw: boolean) => void;
+const pedalListeners = new Set<PedalListener>();
+/** Último estado que mandó el piano; null si todavía no ha mandado ninguno. */
+let pedalRaw: boolean | null = null;
+
+export const getPedalInvert = () => localStorage.getItem('piano.pedalInvert') === 'on';
+const tellPedal = (down: boolean, raw: boolean) => pedalListeners.forEach((listener) => listener(down, raw));
+
+/** Algunos pedales llegan al revés: desde ahora se corrigen en toda la app. */
+export function setPedalInvert(invert: boolean): void {
+  if (invert === getPedalInvert()) return;
+  localStorage.setItem('piano.pedalInvert', invert ? 'on' : 'off');
+  if (pedalRaw !== null) tellPedal(pedalRaw !== invert, pedalRaw);
+}
+
+export function onPedal(listener: PedalListener): () => void {
+  pedalListeners.add(listener);
+  return () => pedalListeners.delete(listener);
+}
+
 /** Nombres de los pianos conectados, para rehacer el aviso al quitar una advertencia. */
 let connected = '';
 
@@ -52,6 +73,11 @@ export async function connect(): Promise<void> {
     listen(await navigator.requestMIDIAccess(), {
       onDevices: (devices) => {
         connected = devices.map((d) => d.name).join(', ');
+        // Sin piano, el pedal no puede quedarse pisado.
+        if (!devices.length && pedalRaw !== null) {
+          pedalRaw = null;
+          tellPedal(false, false);
+        }
         setState(
           devices.length
             ? { kind: 'connected', text: `Piano conectado: ${connected}` }
@@ -70,6 +96,11 @@ export async function connect(): Promise<void> {
         heardMainChannel = true;
         if (state.kind === 'warning') setState({ kind: 'connected', text: 'Piano conectado' });
         noteListeners.forEach((listener) => listener(event));
+      },
+      onPedal: ({ down, channel }) => {
+        if ((getChannel() === '1' && channel !== 1) || down === pedalRaw) return;
+        pedalRaw = down;
+        tellPedal(down !== getPedalInvert(), down);
       },
     });
   } catch (error) {

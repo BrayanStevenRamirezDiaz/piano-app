@@ -5,6 +5,7 @@ import { icon, type IconName } from './icons';
 export const TABS: [route: string, text: string, icon: IconName][] = [
   ['', 'Inicio', 'home'],
   ['canciones', 'Canciones', 'names'],
+  ['escuela', 'Escuela', 'school'],
   ['progreso', 'Progreso', 'chart'],
   ['ajustes', 'Ajustes', 'settings'],
 ];

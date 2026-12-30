@@ -5,14 +5,17 @@ import { autoConnect } from './midi/connection';
 import { DEFAULT_CHOICE, type PracticeChoice } from './practice/options';
 import type { Song } from './songs/model';
 import type { SongFile } from './songs/parseMidi';
+import { lessonById } from './school/lessons';
 import { h } from './ui/dom';
 import { isTab, navBar } from './ui/nav';
 import { loadSong, songPicker, type Imported } from './ui/pickSong';
 import { showHome } from './ui/screens/home';
 import { showImport } from './ui/screens/import';
+import { showLesson } from './ui/screens/lesson';
 import { showLibrary } from './ui/screens/library';
 import { enterFullscreen, showPractice } from './ui/screens/practice';
 import { showProgress } from './ui/screens/progress';
+import { showSchool } from './ui/screens/school';
 import { showSearch } from './ui/screens/search';
 import { showSettings } from './ui/screens/settings';
 import { showSong } from './ui/screens/song';
@@ -73,11 +76,14 @@ function showScreen(route: string): { leave(): void; refresh?(): void } {
     const picker = songPicker(importFile, (message) => alert(message));
     return { leave: showSearch(root, { open: openCard, pickFile: () => picker.click(), back }) };
   }
-  // Las cuatro secciones, con el menú. Una dirección desconocida lleva a Inicio.
+  const lesson = route.startsWith('leccion-') && lessonById(route.slice('leccion-'.length));
+  if (lesson) return { leave: showLesson(root, lesson, back, (id) => goTo(`leccion-${id}`)) };
+  // Las cinco secciones, con el menú. Una dirección desconocida lleva a Inicio.
   const tab = isTab(route) ? route : '';
   const host = h('div');
   root.replaceChildren(host, navBar(tab, goTab));
   if (tab === 'canciones') return showLibrary(host, { open: openCard, importFile, search: () => go('buscar') });
+  if (tab === 'escuela') return showSchool(host, (id) => go(`leccion-${id}`));
   if (tab === 'progreso') return showProgress(host, openCard);
   if (tab === 'ajustes') return showSettings(host);
   return showHome(host, { open: openCard, play });

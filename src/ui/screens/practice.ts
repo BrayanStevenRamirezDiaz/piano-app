@@ -587,7 +587,7 @@ export function showPractice(
     echo = echoes(state);
     if (state.kind === 'empty') held.clear();
   });
-  const stopKeyboard = listenComputerKeyboard(tap, lift);
+  const stopKeyboard = listenComputerKeyboard(tap, lift, sound.pedal);
   // Con la pestaña oculta no queda nada sonando.
   const hush = () => {
     if (document.visibilityState !== 'hidden') return;

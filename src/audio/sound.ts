@@ -63,6 +63,9 @@ export function createSound(
   const voices = new Set<Voice>();
   /** Teclas que se mantienen pulsadas. */
   const held = new Map<number, Voice>();
+  /** Teclas ya soltadas que el pedal sigue sosteniendo. */
+  const sustained = new Set<Voice>();
+  let pedalDown = false;
 
   /** El audio se puede crear sin un toque: queda en pausa, pero ya sirve para preparar las grabaciones. */
   function open(): AudioContext {
@@ -154,6 +157,7 @@ export function createSound(
     voices.add(voice);
     source.onended = () => {
       voices.delete(voice);
+      sustained.delete(voice);
       mute.disconnect();
     };
     return voice;
@@ -161,7 +165,8 @@ export function createSound(
 
   function release(midi: number) {
     const voice = held.get(midi);
-    if (voice) fade(voice, context!.currentTime, RELEASE);
+    if (voice && pedalDown) sustained.add(voice);
+    else if (voice) fade(voice, context!.currentTime, RELEASE);
     held.delete(midi);
   }
 
@@ -193,9 +198,19 @@ export function createSound(
       if (voice) held.set(midi, voice);
     },
     release,
+    /** El pedal pisado sostiene las teclas que se sueltan; al subirlo se apagan. */
+    pedal(down: boolean) {
+      pedalDown = down;
+      if (down) return;
+      sustained.forEach((voice) => fade(voice, context!.currentTime, RELEASE));
+      sustained.clear();
+    },
+    /** Apaga todo y suelta el pedal. */
     stopAll() {
       voices.forEach((voice) => fade(voice, context!.currentTime, CUT));
       held.clear();
+      sustained.clear();
+      pedalDown = false;
     },
   };
 }

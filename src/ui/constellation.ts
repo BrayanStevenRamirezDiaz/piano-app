@@ -65,7 +65,7 @@ const hash = (text: string) => [...text].reduce((sum, c) => (sum * 31 + c.charCo
 export const songColor = (id: string) => SONG_COLORS[hash(id) % SONG_COLORS.length];
 
 /** Estrella de cuatro puntas. */
-const spark = (x: number, y: number, r: number) =>
+export const spark = (x: number, y: number, r: number) =>
   `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`;
 
 /** `before`: compases limpios de antes; las estrellas encendidas desde entonces se resaltan. */
