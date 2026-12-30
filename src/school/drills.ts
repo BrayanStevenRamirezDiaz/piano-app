@@ -88,7 +88,7 @@ const HANON_DRILLS: Drill[] = HANON.map((hanon) => ({
   ],
   stages: BOTH,
   bar: 8,
-  hands: (stage) => byStage(stage, 60, (hand, octaves) => expandHanon(hanon, hand, octaves)),
+  hands: (stage) => byStage(stage, 60 + 12 * (hanon.octave ?? 0), (hand, octaves) => expandHanon(hanon, hand, octaves)),
 }));
 
 /** Dedos al subir, para una y para dos octavas. */

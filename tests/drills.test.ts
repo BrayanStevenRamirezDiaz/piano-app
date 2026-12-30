@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Practice } from '../src/practice/engine';
 import { fingering } from '../src/practice/fingering';
 import { createRound, drillById, drillDone, DRILLS, drillSong, stageKey, type StageId } from '../src/school/drills';
-import { degrees, expandHanon, HANON } from '../src/school/hanon';
+import { CHECKED, degrees, expandHanon, HANON } from '../src/school/hanon';
 import { passLesson, withTempo } from '../src/school/store';
 import { onKeyboard, type Song } from '../src/songs/model';
 
@@ -26,6 +26,40 @@ describe('Hanon', () => {
     expect(notes.slice(56, 64).map((n) => n.degree)).toEqual([11, 9, 8, 7, 6, 7, 8, 9]);
     expect(notes.slice(56, 64).map((n) => n.finger).join('')).toBe('54321234');
     expect(notes.at(-1)).toEqual({ degree: 0, finger: 1 });
+  });
+});
+
+describe('Hanon según el libro (Schirmer)', () => {
+  const bars = (n: number, hand: 'right' | 'left', octaves = 1) => {
+    const notes = expandHanon(HANON[n - 1], hand, octaves);
+    const bar = (part: typeof notes) => [part.map((p) => p.degree), part.map((p) => p.finger).join('')] as const;
+    return { first: bar(notes.slice(0, 8)), last: bar(notes.slice(-9, -1)), notes };
+  };
+  const book = (text: string) => degrees(text);
+
+  it('los veinte están comparados', () => {
+    expect(CHECKED).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  });
+
+  it('primer y último compás de algunos, con sus dedos', () => {
+    expect(bars(3, 'right').first).toEqual([book('C E A G F E F G'), '12543234']);
+    expect(bars(3, 'right').last).toEqual([book('A E C D E F E D'), '52123432']);
+    expect(bars(3, 'left').last).toEqual([book('A E C D E F E D'), '13543234']);
+    expect(bars(12, 'right').first).toEqual([book('G C E D C D E C'), '51321231']);
+    expect(bars(12, 'left').first[1]).toBe('15345435');
+    expect(bars(17, 'right').last).toEqual([book('B F D E C D E D'), '53231232']);
+    expect(bars(20, 'right').last).toEqual([book("E' C' G E G F G F"), '54213232']);
+  });
+
+  it('baja desde la misma altura a la que llegó al subir', () => {
+    for (const hanon of HANON) {
+      for (const octaves of [1, 2]) {
+        const notes = expandHanon(hanon, 'right', octaves);
+        const up = 7 * octaves * 8;
+        const top = (part: typeof notes) => Math.max(...part.map((p) => p.degree));
+        expect(top(notes.slice(up, up + 8)), `${hanon.n}`).toBe(top(notes.slice(0, up)));
+      }
+    }
   });
 });
 

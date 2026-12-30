@@ -21,11 +21,8 @@ describe('pantalla de dedos', () => {
     const opened: string[] = [];
     showSchool(root, (route) => opened.push(route));
     await vi.waitFor(() => expect(root.textContent).toContain('Arpegio de Sol'));
-    // Ningún Hanon se ofrece hasta compararlo con el libro.
-    expect(find('Hanon 1')).toBeUndefined();
-    expect(root.textContent).toContain('cuando los compare con el libro');
-    find('Escala de Do').click();
-    expect(opened).toEqual(['dedos-escala-do']);
+    find('Hanon 1').click();
+    expect(opened).toEqual(['dedos-hanon-1']);
     expect(root.textContent).toContain('Pronto: Teclado de memoria.');
   });
 });
