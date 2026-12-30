@@ -45,6 +45,45 @@ describe('lectura de MIDI', () => {
   });
 });
 
+describe('pedal de un MIDI', () => {
+  /** `moves`: [segundo, valor de 0 a 1] del control 64, una lista por pista. */
+  function withPedal(...tracks: [number, number][][]) {
+    const midi = new Midi();
+    midi.header.setTempo(120);
+    midi.addTrack().addNote({ midi: 60, time: 0, duration: 4 });
+    for (const [channel, moves] of tracks.entries()) {
+      const track = midi.addTrack();
+      track.channel = channel;
+      // Sin una nota, la librería no sabe de qué canal es la pista.
+      track.addNote({ midi: 48, time: 0, duration: 1 });
+      for (const [time, value] of moves) track.addCC({ number: 64, value, time });
+    }
+    return readMidi(midi.toArray());
+  }
+  const spans = (file: ReturnType<typeof readMidi>) =>
+    file.pedal?.map((p) => [Math.round(p.from * 10) / 10, Math.round(p.to * 10) / 10]);
+
+  it('guarda cuándo está pisado, aunque venga en una pista sin notas', () => {
+    const file = withPedal([[0.5, 1], [1, 0.8], [1.5, 0], [2, 1], [3, 0.2]]);
+    expect(spans(file)).toEqual([[0.5, 1.5], [2, 3]]);
+    expect(buildSong(file, { ...options, uses: ['split'] }).pedal).toBe(file.pedal);
+  });
+
+  it('un cambio en el mismo instante son dos pisadas, y la que no se suelta dura hasta el final', () => {
+    expect(spans(withPedal([[0.5, 1], [1, 0], [1, 1]]))).toEqual([[0.5, 1], [1, 4]]);
+  });
+
+  it('une lo que se pisa a la vez en varios canales', () => {
+    expect(spans(withPedal([[0.5, 1], [2, 0]], [[1, 1], [3, 0]]))).toEqual([[0.5, 3]]);
+  });
+
+  it('sin pedal, la canción queda como antes', () => {
+    const file = withPedal([[1, 0]]);
+    expect('pedal' in file).toBe(false);
+    expect('pedal' in buildSong(file, { ...options, uses: ['split'] })).toBe(false);
+  });
+});
+
 describe('teclado en pantalla', () => {
   it('muestra al menos dos octavas sin salirse', () => {
     expect(viewFor([60])!.right - viewFor([60])!.left).toBe(15);

@@ -7,8 +7,11 @@ import { aids, FADE_LABELS, fadeLap, fadeWrong, LAST_LEVEL, START_FADE, type Fad
 import { createRound, DRILLS, drillSong, STAGE_NAMES, stageKey, type Drill, type Round, type StageId } from '../../school/drills';
 import { measure } from '../../school/evenness';
 import { loadSchool, saveLesson, saveTempo, type School } from '../../school/store';
+import { stepOfRoute } from '../../school/routine';
+import { createTally } from '../../school/tally';
 import { createRest, nextTempo, START, type Tempo } from '../../school/tempo';
 import type { Note } from '../../songs/model';
+import { laterAwards } from '../awards';
 import { button, h } from '../dom';
 import { handArt } from '../handArt';
 import { iconButton } from '../icons';
@@ -27,6 +30,7 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
   const next = DRILLS[DRILLS.indexOf(drill) + 1];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const metronome = createMetronome();
+  const tally = createTally(stepOfRoute(`dedos-${drill.id}`)!);
   let wantsClick = false;
   let school: School = { passed: {} };
   let tempo: Tempo = START;
@@ -61,6 +65,8 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
     const at = seconds();
     rest.note(at);
     const result = round.press(midi, at, velocity);
+    tally.press(at);
+    if (result === 'hit' || result === 'wrong') tally.answer(result);
     held.set(midi, HAND_COLOR[hand ?? 'right'].shade);
     if (result === 'hit') {
       const color = HAND_COLOR[hand!].color;
@@ -176,20 +182,23 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
     metronome.stop();
     const out = measure(round.hits, round.wrong, round.steps, 60 / tempo.bpm);
     const before = tempo.bpm;
+    const writes: Promise<unknown>[] = [];
+    const save = (id: string) => void writes.push(saveLesson(id).catch(console.error));
     // Con ayudas apagadas la velocidad no se mueve: un fallo de memoria no es de los dedos.
     if (!faded) {
       tempo = nextTempo(tempo, out);
-      void saveTempo(drill.id, tempo).catch(console.error);
+      writes.push(saveTempo(drill.id, tempo).catch(console.error));
     }
     if (fade) {
       // Una vuelta entera de memoria y sin fallos enciende su estrella.
-      if (fade.level === LAST_LEVEL && !fade.errors) void saveLesson('memoria-apagar').catch(console.error);
+      if (fade.level === LAST_LEVEL && !fade.errors) save('memoria-apagar');
       fade = fadeLap(fade);
     }
     if (out.good) {
       school.passed[stageKey(drill, id)] = Date.now();
-      void saveLesson(stageKey(drill, id)).catch(console.error);
+      save(stageKey(drill, id));
     }
+    const won = tally.won(...writes);
     const pause = rest.due;
     if (pause) rest.reset();
     const following = drill.stages.find((s) => !passed(s));
@@ -213,6 +222,7 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
         text(`Tiempo: ${time}. Fuerza: ${force}.`),
         text(out.tip),
         text(speed, 'muted'),
+        laterAwards(won),
         !!fade && text(`La próxima vuelta: ${FADE_LABELS[fade.level].toLowerCase()}.`),
         pause && text('Llevas un rato: descansa un minuto y sacude las manos.', 'bad'),
         button('Repetir', () => play(id), out.good ? '' : 'primary'),
@@ -227,6 +237,7 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
   function tick(now: number) {
     const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
+    tally.tick(elapsed, now / 1000, !!playing);
     if (playing) {
       const { round, fingers } = playing;
       const { practice } = round;
@@ -283,12 +294,14 @@ export function showDrill(root: HTMLElement, drill: Drill, back: () => void, ope
     clickButton.ariaPressed = 'false';
     metronome.stop();
     sound.stopAll();
+    void tally.save();
   };
   document.addEventListener('visibilitychange', hush);
 
   return () => {
     if (closed) return;
     closed = true;
+    tally.leave();
     playing = null;
     cancelAnimationFrame(frame);
     metronome.close();

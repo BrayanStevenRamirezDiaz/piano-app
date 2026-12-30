@@ -1,6 +1,6 @@
 /** Franja del pedal: arriba cuándo pisar y abajo lo que hizo tu pie. El ahora es la línea blanca. */
 import type { PedalMove } from '../school/pedal';
-import type { Window } from '../school/run';
+import type { Span } from '../songs/model';
 import { COLOR, font } from './theme';
 
 /** Píxeles por segundo. */
@@ -8,7 +8,7 @@ const SPEED = 60;
 /** Dónde queda el ahora, como parte del ancho. */
 const NOW = 0.65;
 
-export function drawPedalLane(canvas: HTMLCanvasElement, now: number, moves: PedalMove[], guide: Window[]): void {
+export function drawPedalLane(canvas: HTMLCanvasElement, now: number, moves: PedalMove[], guide: Span[]): void {
   const ratio = window.devicePixelRatio || 1;
   const { clientWidth: width, clientHeight: height } = canvas;
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
@@ -21,12 +21,13 @@ export function drawPedalLane(canvas: HTMLCanvasElement, now: number, moves: Ped
   ctx.clearRect(0, 0, width, height);
   const x = (at: number) => width * NOW + (at - now) * SPEED;
   const row = height / 2;
-  const block = (from: number, to: number, y: number, color: string) => {
+  const block = (from: number, to: number, y: number, color: string, gap = 0) => {
     ctx.fillStyle = color;
-    ctx.fillRect(x(from), y + 6, Math.max(2, x(to) - x(from)), row - 12);
+    ctx.fillRect(x(from), y + 6, Math.max(2, x(to) - x(from) - gap), row - 12);
   };
 
-  for (const { from, to } of guide) block(from, to, 0, `${COLOR.gold}99`);
+  // Con una rendija, para que se vea el cambio entre dos pisadas seguidas.
+  for (const { from, to } of guide) block(from, to, 0, `${COLOR.gold}99`, 2);
   let since: number | null = null;
   for (const move of moves) {
     if (move.down) since ??= move.at;

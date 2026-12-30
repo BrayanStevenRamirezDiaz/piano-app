@@ -9,6 +9,8 @@ import {
   type Jump, type Question, type Speed, type Stats,
 } from '../../school/finder';
 import { loadSchool, saveLesson, saveMemory } from '../../school/store';
+import { createTally } from '../../school/tally';
+import { laterAwards } from '../awards';
 import { button, h } from '../dom';
 import { iconButton } from '../icons';
 import { keyMap, SPEED_STYLE, speedSample } from '../keyMap';
@@ -80,6 +82,10 @@ function zoneOf(midi: number): { from: number; to: number; text: string } {
 export function showMemory(root: HTMLElement, game: Game, back: () => void, open: (route: string) => void): () => void {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const voice = createVoice();
+  const tally = createTally('memoria');
+  /** Lo que se está guardando y puede dar una medalla. */
+  let writes: Promise<unknown>[] = [];
+  const save = (id: string) => void writes.push(saveLesson(id).catch(console.error));
   let speaking = localStorage.getItem('piano.voice') === 'on';
   let stats: Stats = {};
   let jump: Jump = { index: 0, streak: 0 };
@@ -252,6 +258,7 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
   function press(midi: number) {
     const now = playing;
     if (!now || now.nextAt !== null) return;
+    tally.press(performance.now() / 1000);
     const hit = () => {
       held.set(midi, HAND_COLOR.right.shade);
       stage.flash(midi, HAND_COLOR.right.color, true);
@@ -270,7 +277,10 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
       return say();
     }
     const out = answer(now.question, now.pressed, midi);
+    // Repetir una tecla del grupo ya tocada no es otra nota acertada.
+    const repeated = now.pressed.includes(midi);
     now.pressed = out.pressed;
+    if (!repeated) tally.answer(out.result === 'bien' || out.result === 'sigue' ? 'hit' : 'wrong');
     if (out.result === 'sigue') return hit();
     if (out.result !== 'bien') {
       miss();
@@ -297,10 +307,10 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
       if (jump.index === JUMPS.length) {
         jump = { index: JUMPS.length - 1, streak: 0 };
         now.jumped = true;
-        void saveLesson('memoria-saltos').catch(console.error);
+        save('memoria-saltos');
       }
     }
-    void saveMemory(changed, game === 'saltos' ? jump.index : undefined).catch(console.error);
+    writes.push(saveMemory(changed, game === 'saltos' ? jump.index : undefined).catch(console.error));
     now.count++;
     if (failed) now.missed.add(game === 'negras' ? `las ${question.pcs.length} negras` : shortName(midi));
     else {
@@ -316,7 +326,9 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
     playing = null;
     const mean = times.length ? times.reduce((sum, t) => sum + t, 0) / times.length : null;
     const passed = game === 'saltos' ? jumped : mean !== null && passedRound(game, clean, mean);
-    if (passed && game !== 'saltos') void saveLesson(`memoria-${game}`).catch(console.error);
+    if (passed && game !== 'saltos') save(`memoria-${game}`);
+    const won = tally.won(...writes);
+    writes = [];
     const next = ORDER[ORDER.indexOf(game) + 1];
     showMoment(
       'Resultado',
@@ -328,6 +340,7 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
           !jumped &&
           text(`Vas por saltos de ${JUMPS[jump.index]} blancas. Se supera con los de ${JUMPS[JUMPS.length - 1]}.`, 'muted'),
         text(missed.size ? `Repasa: ${[...missed].slice(0, 4).join(', ')}.` : 'Ninguna fallada. Ahora busca más velocidad.'),
+        laterAwards(won),
         button('Otra ronda', start, passed ? '' : 'primary'),
         passed && !!next && button(`Sigue: ${GAMES[next].title}`, () => open(`memoria-${next}`), 'primary'),
         button('Ver mi mapa', () => open('mapa')),
@@ -353,6 +366,7 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
   function tick(now: number) {
     const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
+    tally.tick(elapsed, now / 1000, !!playing);
     if (playing) {
       stage.sparks.advance(elapsed);
       // Los nombres salen solo al enseñar la respuesta.
@@ -421,6 +435,7 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
     if (document.visibilityState === 'hidden') {
       voice.stop();
       sound.stopAll();
+      void tally.save();
     } else if (playing) playing.startedAt = performance.now();
   };
   document.addEventListener('visibilitychange', hush);
@@ -428,6 +443,7 @@ export function showMemory(root: HTMLElement, game: Game, back: () => void, open
   return () => {
     if (closed) return;
     closed = true;
+    tally.leave();
     playing = null;
     cancelAnimationFrame(frame);
     voice.stop();

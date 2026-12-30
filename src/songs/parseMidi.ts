@@ -1,7 +1,7 @@
 import { Midi } from '@tonejs/midi';
 import type { TrackSummary, TrackUse } from './hands';
 import { assignHands } from './hands';
-import type { Song } from './model';
+import type { Song, Span } from './model';
 
 export interface MidiTrack extends TrackSummary {
   name: string;
@@ -14,6 +14,7 @@ export interface SongFile {
   /** Manos que el propio archivo indica; si faltan, se deducen de la altura. */
   uses?: TrackUse[];
   title?: string;
+  pedal?: Span[];
 }
 
 function measureStarts(midi: Midi): number[] {
@@ -28,6 +29,36 @@ function measureStarts(midi: Midi): number[] {
   return starts;
 }
 
+/** Cuándo está pisado el pedal de sostener (control 64), juntando pistas y canales. */
+function pedalSpans(midi: Midi): Span[] {
+  const channels = new Map<number, { time: number; value: number }[]>();
+  for (const track of midi.tracks) {
+    const moves = track.controlChanges[64];
+    if (moves) channels.set(track.channel, [...(channels.get(track.channel) ?? []), ...moves]);
+  }
+  const found: Span[] = [];
+  for (const moves of channels.values()) {
+    let since: number | null = null;
+    for (const { time, value } of moves.sort((a, b) => a.time - b.time)) {
+      if (value >= 0.5) since ??= time;
+      else if (since !== null) {
+        found.push({ from: since, to: time });
+        since = null;
+      }
+    }
+    // Si nunca se suelta, dura hasta el final.
+    if (since !== null) found.push({ from: since, to: midi.duration });
+  }
+  const spans: Span[] = [];
+  for (const span of found.filter((s) => s.to > s.from).sort((a, b) => a.from - b.from)) {
+    const last = spans.at(-1);
+    // Las que solo se tocan quedan separadas: ahí hay un cambio de pedal.
+    if (last && span.from < last.to) last.to = Math.max(last.to, span.to);
+    else spans.push({ ...span });
+  }
+  return spans;
+}
+
 export function readMidi(bytes: ArrayBuffer | Uint8Array): SongFile {
   const midi = new Midi(bytes);
   const tracks = midi.tracks
@@ -39,7 +70,8 @@ export function readMidi(bytes: ArrayBuffer | Uint8Array): SongFile {
       notes: track.notes.map((n) => ({ midi: n.midi, start: n.time, duration: n.duration })),
     }));
   if (tracks.length === 0) throw new Error('El archivo no tiene notas para piano.');
-  return { tracks, measures: measureStarts(midi) };
+  const pedal = pedalSpans(midi);
+  return { tracks, measures: measureStarts(midi), ...(pedal.length ? { pedal } : {}) };
 }
 
 export function buildSong(
@@ -50,5 +82,6 @@ export function buildSong(
     .flatMap((track, i) => assignHands(track.notes, options.uses[i], options.splitAt))
     .map((n) => ({ ...n, midi: n.midi + options.octaveShift * 12 }))
     .sort((a, b) => a.start - b.start || a.midi - b.midi);
-  return { id: options.id, title: options.title, notes, measures: file.measures };
+  const pedal = file.pedal ? { pedal: file.pedal } : {};
+  return { id: options.id, title: options.title, notes, measures: file.measures, ...pedal };
 }

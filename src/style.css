@@ -348,3 +348,21 @@ body:has(.sheet) { overflow: hidden; }
   .result-main .stars .icon { width: 44px; height: 44px; }
   .result .big { font-size: 36px; }
 }
+
+/* Rutina de hoy */
+.routine h2 { margin-bottom: 8px; }
+.routine .lessons { margin-bottom: 8px; }
+.routine .lessons button { background: var(--bg); }
+.routine > .primary { width: 100%; min-height: 52px; font-size: 17px; }
+.routine > p { margin: 0; text-align: center; }
+/* La barra va encima y la pantalla del paso usa el resto del alto. */
+.routine-screen { display: flex; flex-direction: column; height: 100dvh; }
+.routine-screen > div:last-child { flex: 1; min-height: 0; }
+.routine-screen .lesson { height: 100%; }
+.routine-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.routine-bar p { flex: 1; min-width: 0; margin: 0; font-size: 13px; }
+.routine-bar button { flex: none; }
+@media (orientation: landscape) {
+  .routine-bar { padding-block: 0; }
+  .practice .pedal-lane { height: 44px; }
+}

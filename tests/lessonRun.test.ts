@@ -108,3 +108,23 @@ describe('avance de la Escuela', () => {
     expect(nextLessonId(['conocelo'], saved.passed)).toBeNull();
   });
 });
+
+describe('primer cambio limpio', () => {
+  it('se sabe apenas sale un cambio bueno', () => {
+    const r = run('cambio');
+    press(r, 0);
+    r.pedal(true, 0.3);
+    press(r, 3);
+    expect(r.changed).toBe(false);
+    r.pedal(false, 3.2);
+    r.pedal(true, 3.5);
+    expect(r.changed).toBe(true);
+  });
+
+  it('pisar y soltar en otra lección no cuenta como cambio', () => {
+    const r = run('conocelo');
+    r.pedal(true, 0);
+    r.pedal(false, 1);
+    expect(r.changed).toBe(false);
+  });
+});

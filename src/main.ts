@@ -7,9 +7,11 @@ import type { Song } from './songs/model';
 import type { SongFile } from './songs/parseMidi';
 import { drillById } from './school/drills';
 import { lessonById } from './school/lessons';
+import { stepOfRoute } from './school/routine';
 import { h } from './ui/dom';
 import { isTab, navBar } from './ui/nav';
 import { loadSong, songPicker, type Imported } from './ui/pickSong';
+import { routineBar } from './ui/routineSteps';
 import { showDrill } from './ui/screens/drill';
 import { showHome } from './ui/screens/home';
 import { showImport } from './ui/screens/import';
@@ -48,6 +50,13 @@ let closeCard: (() => void) | null = null;
 /** La tarjeta que se tocó para abrir la carta: desde ahí crece y ahí vuelve el foco. */
 let tapped: { element: HTMLElement; box: DOMRect } | null = null;
 let stale = false;
+/** Se está haciendo la rutina de hoy: las pantallas de práctica llevan su barra. */
+let inRoutine = false;
+
+function startRoutine(route: string) {
+  inRoutine = true;
+  go(route);
+}
 
 function openCard(chosen: Song) {
   song = chosen;
@@ -79,22 +88,47 @@ function showScreen(route: string): { leave(): void; refresh?(): void } {
     const picker = songPicker(importFile, (message) => alert(message));
     return { leave: showSearch(root, { open: openCard, pickFile: () => picker.click(), back }) };
   }
-  const lesson = route.startsWith('leccion-') && lessonById(route.slice('leccion-'.length));
-  if (lesson) return { leave: showLesson(root, lesson, back, (id) => goTo(`leccion-${id}`)) };
-  const drill = route.startsWith('dedos-') && drillById(route.slice('dedos-'.length));
-  if (drill) return { leave: showDrill(root, drill, back, (id) => goTo(`dedos-${id}`)) };
-  const game = route.startsWith('memoria-') && route.slice('memoria-'.length);
-  if (game && Object.hasOwn(GAMES, game)) return { leave: showMemory(root, game as Game, back, goTo) };
+  const step = practiceStep(route);
+  if (step) return step;
   if (route === 'mapa') return { leave: showMap(root, back) };
   // Las cinco secciones, con el menú. Una dirección desconocida lleva a Inicio.
   const tab = isTab(route) ? route : '';
   const host = h('div');
   root.replaceChildren(host, navBar(tab, goTab));
   if (tab === 'canciones') return showLibrary(host, { open: openCard, importFile, search: () => go('buscar') });
-  if (tab === 'escuela') return showSchool(host, go);
+  if (tab === 'escuela') return showSchool(host, go, startRoutine);
   if (tab === 'progreso') return showProgress(host, openCard);
   if (tab === 'ajustes') return showSettings(host);
   return showHome(host, { open: openCard, play });
+}
+
+/** Lección, dedos o memoria; durante la rutina, con su barra encima. */
+function practiceStep(route: string): { leave(): void } | null {
+  if (!stepOfRoute(route)) return null;
+  const key = route.slice(route.indexOf('-') + 1);
+  const lesson = route.startsWith('leccion-') && lessonById(key);
+  const drill = route.startsWith('dedos-') && drillById(key);
+  const game = route.startsWith('memoria-') && Object.hasOwn(GAMES, key) && (key as Game);
+  if (!lesson && !drill && !game) return null;
+
+  let host = root;
+  let bar: ReturnType<typeof routineBar> | null = null;
+  if (inRoutine) {
+    bar = routineBar(route, goTo, () => goTo('escuela'));
+    host = h('div');
+    root.replaceChildren(h('div', { className: 'routine-screen' }, bar.element, host));
+  }
+  const leave = lesson
+    ? showLesson(host, lesson, back, (id) => goTo(`leccion-${id}`))
+    : drill
+      ? showDrill(host, drill, back, (id) => goTo(`dedos-${id}`))
+      : showMemory(host, game as Game, back, goTo);
+  return {
+    leave() {
+      bar?.leave();
+      leave();
+    },
+  };
 }
 
 function mount(route: string) {
@@ -107,6 +141,8 @@ function render() {
   let route = location.hash.slice(1);
   if ((route === 'cancion' || route === 'practicar') && !song) route = '';
   trail.visit(route);
+  // Fuera de la práctica (y de su mapa) la rutina queda en pausa hasta tocar "Seguir".
+  if (!stepOfRoute(route) && route !== 'mapa') inRoutine = false;
   const wasOpen = !!closeCard;
   closeCard?.();
   closeCard = null;

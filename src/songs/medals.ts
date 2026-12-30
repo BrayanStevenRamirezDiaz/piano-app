@@ -1,5 +1,9 @@
 /** Medallas: cálculos puros y, al final, lo que las guarda. */
 import { update } from 'idb-keyval';
+import { drillDone, DRILLS } from '../school/drills';
+import { grade } from '../school/finder';
+import { LESSONS } from '../school/lessons';
+import { loadSchool, type School } from '../school/store';
 import { DEMO } from './demo';
 import { levelInfo, loadTotals, totalPoints, type Level } from './level';
 import { bestScore, listSongs } from './library';
@@ -15,7 +19,12 @@ export interface MedalData {
   notes: number;
   /** La mejor racha de aciertos seguidos. */
   streak: number;
+  /** El avance de la Escuela. */
+  school?: School;
 }
+
+/** Un cambio limpio: el que se anota al salir, o una lección de cambio ya superada. */
+const CHANGES = ['logro-cambio', ...LESSONS.filter((l) => l.kind === 'change').map((l) => l.id)];
 
 const LIST = [
   {
@@ -66,6 +75,27 @@ const LIST = [
     how: 'Llega al 100% de dominio en una canción.',
     met: (d: MedalData) => d.masteries.some((percent) => percent === 100),
   },
+  {
+    id: 'pedal-change',
+    name: 'Cambio limpio',
+    how: 'Haz tu primer cambio de pedal limpio en la Escuela.',
+    met: (d: MedalData) => CHANGES.some((id) => id in (d.school?.passed ?? {})),
+  },
+  {
+    id: 'hanon',
+    name: 'Hanon 1 a 20',
+    how: 'Supera las cuatro etapas de los 20 ejercicios de Hanon.',
+    met: (d: MedalData) => DRILLS.filter((drill) => drill.group === 'hanon').every((drill) => drillDone(drill, d.school?.passed ?? {})),
+  },
+  {
+    id: 'keyboard',
+    name: 'Teclado de memoria',
+    how: 'En tu mapa, las 61 teclas medidas y ninguna lenta o con fallos.',
+    met: (d: MedalData) => {
+      const found = grade(d.school?.memory?.stats ?? {});
+      return found.sin === 0 && found.lenta.length === 0;
+    },
+  },
 ] as const;
 
 export type MedalId = (typeof LIST)[number]['id'];
@@ -112,9 +142,10 @@ export const newAwards = (before: Awards, after: Awards) => ({
 /** Guarda las medallas que ya se cumplen y devuelve todas las ganadas, con los puntos y el nivel. */
 export async function syncAwards(goal = readGoal(), now = new Date()): Promise<Awards> {
   const songs = [DEMO, ...(await listSongs())];
-  const [days, totals, saved] = await Promise.all([
+  const [days, totals, school, saved] = await Promise.all([
     loadDays(),
     loadTotals(),
+    loadSchool(),
     Promise.all(songs.map((song) => Promise.all([bestScore(song.id), loadProgress(song.id)]))),
   ]);
   const met = metMedals({
@@ -123,6 +154,7 @@ export async function syncAwards(goal = readGoal(), now = new Date()): Promise<A
     streakDays: longestStreak(days, goal, now),
     notes: totals.notes,
     streak: totals.streak,
+    school,
   });
   let medals: Earned = {};
   // Dentro de `update`, para que dos llamadas a la vez no se pisen.

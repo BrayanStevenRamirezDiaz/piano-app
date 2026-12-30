@@ -1,6 +1,6 @@
 import { echoes, sound } from '../../audio/sound';
 import { Combo } from '../../practice/combo';
-import { connect, isOpen, onNote, onState, useAllChannels } from '../../midi/connection';
+import { connect, isOpen, onNote, onPedal, onState, useAllChannels } from '../../midi/connection';
 import { noteName } from '../../midi/notes';
 import { listenComputerKeyboard } from '../../midi/simulated';
 import { AUTO_SPEEDS, Practice, type Loop } from '../../practice/engine';
@@ -18,6 +18,7 @@ import { ActiveTime, addPracticeTime, liveStars, loadProgress, markPlayed, readG
 import { button, h } from '../dom';
 import { icon, iconButton } from '../icons';
 import { KEY_SIZES } from '../layout';
+import { drawPedalLane } from '../pedalLane';
 import { progressBar } from '../progressBar';
 import { createStage } from '../stage';
 import { COLOR, HAND_COLOR } from '../theme';
@@ -84,6 +85,13 @@ export function showPractice(
   const summary = h('div', { className: 'summary', hidden: true });
   const streak = h('p', { className: 'combo', hidden: true });
   const stage = createStage(canvas);
+  /** Guía del pedal, solo si la canción lo trae: no frena ni cambia el puntaje. */
+  const pedalLane = song.pedal?.length
+    ? h('canvas', { className: 'pedal-lane', role: 'img', ariaLabel: 'Guía del pedal: cuándo pisar' })
+    : null;
+  /** De dónde se está pisando: el piano o la barra espaciadora. */
+  const feet = new Set<'piano' | 'space'>();
+  const setFoot = (source: 'piano' | 'space', down: boolean) => void (down ? feet.add(source) : feet.delete(source));
 
   const readClean = () =>
     loadProgress(song.id)
@@ -588,6 +596,11 @@ export function showPractice(
     stage.follow(shown(), KEY_SIZES[size], seconds);
     updateText();
     draw(now);
+    if (pedalLane) {
+      const at = shown().time;
+      // Abajo, solo si el pie está pisando ahora.
+      drawPedalLane(pedalLane, at, feet.size ? [{ at: at - 0.5, down: true }] : [], song.pedal!);
+    }
     if (practice.finished && !summaryShown) showSummary();
     frame = requestAnimationFrame(tick);
   }
@@ -620,6 +633,7 @@ export function showPractice(
         canvas,
         h('p', { className: 'rotate', textContent: 'Gira el celular: las teclas se ven más grandes.' }),
       ),
+      pedalLane,
       h('footer', {}, message, fadeText, status, allChannels, score),
       summary,
     ),
@@ -643,7 +657,11 @@ export function showPractice(
     echo = echoes(state);
     if (state.kind === 'empty') held.clear();
   });
-  const stopKeyboard = listenComputerKeyboard(tap, lift, sound.pedal);
+  const stopPedal = onPedal((down) => setFoot('piano', down));
+  const stopKeyboard = listenComputerKeyboard(tap, lift, (down) => {
+    sound.pedal(down);
+    setFoot('space', down);
+  });
   // Con la pestaña oculta no queda nada sonando.
   const hush = () => {
     if (document.visibilityState !== 'hidden') return;
@@ -662,6 +680,7 @@ export function showPractice(
     void saveTime().then(readAwards);
     cancelAnimationFrame(frame);
     stopNotes();
+    stopPedal();
     stopState();
     stopKeyboard();
     sound.stopAll();

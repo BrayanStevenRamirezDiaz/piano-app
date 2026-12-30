@@ -105,6 +105,10 @@ export function createRun(lesson: Lesson, mode: Mode) {
     get done() {
       return complete();
     },
+    /** Ya salió algún cambio de pedal limpio. */
+    get changed() {
+      return kind === 'change' && good > 0;
+    },
     /** Qué hacer ahora, en pocas palabras. */
     get prompt(): string {
       if (complete()) return '¡Terminaste!';

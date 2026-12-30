@@ -18,6 +18,13 @@ export interface Song {
   notes: Note[];
   /** Segundo en que empieza cada compás. */
   measures: number[];
+  /** Tramos con el pedal pisado, si el archivo los trae. Solo sirven de guía. */
+  pedal?: Span[];
+}
+
+export interface Span {
+  from: number;
+  to: number;
 }
 
 export const onKeyboard = (midi: number) => midi >= FIRST_KEY && midi <= LAST_KEY;

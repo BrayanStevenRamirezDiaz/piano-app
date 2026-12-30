@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEMO } from '../src/songs/demo';
 import { deleteSong } from '../src/songs/library';
+import { DRILLS, stageKey } from '../src/school/drills';
+import type { School } from '../src/school/store';
 import type { Days } from '../src/songs/progress';
 import { grant, longestStreak, MEDALS, metMedals, newAwards, syncAwards, type MedalData } from '../src/songs/medals';
 
@@ -24,7 +26,7 @@ const run = (count: number, from = 1) =>
 describe('medallas cumplidas', () => {
   it('sin nada practicado no hay ninguna', () => {
     expect(metMedals(NONE)).toEqual([]);
-    expect(MEDALS).toHaveLength(8);
+    expect(MEDALS).toHaveLength(11);
   });
 
   it('cada una pide lo suyo, justo en el límite', () => {
@@ -42,6 +44,39 @@ describe('medallas cumplidas', () => {
     expect(met({ streak: 50 })).toEqual(['combo']);
     expect(met({ masteries: [99] })).toEqual([]);
     expect(met({ masteries: [0, 100] })).toEqual(['mastered']);
+  });
+});
+
+describe('medallas de la Escuela', () => {
+  const met = (school: School) => metMedals({ ...NONE, school });
+  const hanon = DRILLS.filter((d) => d.group === 'hanon');
+  const passed = Object.fromEntries(hanon.flatMap((d) => d.stages.map((s) => [stageKey(d, s), 1])));
+  const stats = Object.fromEntries(Array.from({ length: 61 }, (_, i) => [`k${36 + i}`, { ms: 3000, miss: 1 }]));
+
+  it('primer cambio de pedal limpio: desde ahora o con una lección de cambio ya superada', () => {
+    expect(met({ passed: { conocelo: 1, pulso: 1, sigue: 1 } })).toEqual([]);
+    for (const id of ['logro-cambio', 'cambio', 'dos', 'acordes']) expect(met({ passed: { [id]: 1 } })).toEqual(['pedal-change']);
+  });
+
+  it('Hanon 1 a 20: las cuatro etapas de los veinte', () => {
+    expect(hanon).toHaveLength(20);
+    expect(met({ passed })).toEqual(['hanon']);
+    const { [stageKey(hanon[19], 'dos')]: _, ...almost } = passed;
+    expect(met({ passed: almost })).toEqual([]);
+  });
+
+  it('teclado de memoria: las 61 medidas y ninguna lenta en el mapa', () => {
+    const memory = (changed: object) => met({ passed: {}, memory: { stats: { ...stats, ...changed } } });
+    expect(memory({})).toEqual(['keyboard']);
+    expect(memory({ k96: undefined })).toEqual([]);
+    expect(memory({ k36: { ms: 4000, miss: 0 } })).toEqual([]);
+    expect(memory({ k36: { ms: 1000, miss: 2 } })).toEqual([]);
+  });
+
+  it('quien ya cumplía la recibe sin cambiar las que tenía', async () => {
+    store.set('medals', { week: 1 }).set('school', { passed: { cambio: 5 } });
+    const awards = await syncAwards(10, new Date(2026, 4, 30));
+    expect(awards.medals).toEqual({ week: 1, 'pedal-change': new Date(2026, 4, 30).getTime() });
   });
 });
 

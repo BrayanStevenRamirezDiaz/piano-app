@@ -4,8 +4,9 @@ import type { Medal } from '../../songs/medals';
 import type { Song } from '../../songs/model';
 import { isRecord, stars } from '../../songs/progress';
 import { constellation, constellationSvg, newStars } from '../constellation';
+import { awardList } from '../awards';
 import { button, h } from '../dom';
-import { icon, starRow } from '../icons';
+import { starRow } from '../icons';
 
 export interface Result {
   results: ReturnType<Practice['results']>;
@@ -30,11 +31,6 @@ export interface ResultActions {
 
 export function resultScreen(song: Song, result: Result, on: ResultActions): HTMLElement {
   const { results, savesScore, jumped, best, streak, before, after, awards } = result;
-  const award = (text: string) => h('li', {}, icon('medal'), h('span', { textContent: text }));
-  const won = [
-    ...(awards?.level ? [award(`Subiste al nivel ${awards.level}`)] : []),
-    ...(awards?.medals.map((m) => award(`Medalla: ${m.name}`)) ?? []),
-  ];
   const muted = (textContent: string) => h('p', { className: 'muted', textContent });
   const line = (label: string, value: string) =>
     h('p', {}, h('span', { textContent: label }), h('strong', { textContent: value }));
@@ -61,7 +57,7 @@ export function resultScreen(song: Song, result: Result, on: ResultActions): HTM
       savesScore && isRecord(results.percent, best) && h('p', { className: 'record', textContent: '¡Nuevo récord!' }),
       muted(`notas acertadas a la primera, ${results.errors} ${results.errors === 1 ? 'error' : 'errores'}`),
       jumped && muted('Saltaste compases: este puntaje no se guarda.'),
-      won.length > 0 && h('ul', { className: 'awards' }, ...won),
+      awardList(awards),
     ),
     h(
       'div',

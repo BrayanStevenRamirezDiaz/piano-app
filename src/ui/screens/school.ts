@@ -7,6 +7,7 @@ import { spark } from '../constellation';
 import { GAMES } from './memory';
 import { h } from '../dom';
 import { svg } from '../icons';
+import { routineCard } from '../routineSteps';
 import { COLOR } from '../theme';
 
 /** Estrellas por fila, como mucho, y alto de cada fila en el dibujo. */
@@ -64,7 +65,9 @@ const MEMORY = [
   { id: 'apagar', title: 'Teclas que se apagan', learn: 'Se encienden en un ejercicio o en «Repetir» de una canción', route: 'dedos-mano' },
 ];
 
-export function showSchool(root: HTMLElement, open: (route: string) => void) {
+/** `start`: abre un paso de la rutina, con su barra. */
+export function showSchool(root: HTMLElement, open: (route: string) => void, start = open) {
+  const today = h('div');
   const pedal = h('div');
   const hands = h('div');
   const memory = h('div');
@@ -73,6 +76,7 @@ export function showSchool(root: HTMLElement, open: (route: string) => void) {
     'main',
     { className: 'page school loading' },
     h('h1', { textContent: 'Escuela' }),
+    today,
     h('h2', { textContent: 'Pedal' }),
     pedal,
     h('h2', { textContent: 'Dedos' }),
@@ -103,7 +107,9 @@ export function showSchool(root: HTMLElement, open: (route: string) => void) {
     return stages ? `${stages} de ${drill.stages.length}` : next ? 'Sigue' : '';
   };
 
-  function show({ passed }: School) {
+  function show(school: School) {
+    const { passed } = school;
+    today.replaceChildren(routineCard(school, start));
     const next = nextLessonId(LESSONS.map((l) => l.id), passed);
     pedal.replaceChildren(
       path(LESSONS.map((l, i) => ({ label: String(i + 1), lit: l.id in passed, next: l.id === next }))),

@@ -7,7 +7,9 @@ import { LESSONS, type Lesson } from '../../school/lessons';
 import type { PedalMove } from '../../school/pedal';
 import { createRun, type Mode, type Run } from '../../school/run';
 import { saveLesson } from '../../school/store';
+import { createTally } from '../../school/tally';
 import type { Song } from '../../songs/model';
+import { laterAwards } from '../awards';
 import { button, h } from '../dom';
 import { footArt } from '../footArt';
 import { iconButton } from '../icons';
@@ -51,6 +53,13 @@ export function showLesson(root: HTMLElement, lesson: Lesson, back: () => void, 
   let frame = 0;
   let closed = false;
 
+  const tally = createTally('pedal');
+  /** Lo que se está guardando y puede dar una medalla. */
+  let writes: Promise<unknown>[] = [];
+  /** El primer cambio limpio se anota una vez. */
+  let changed = false;
+  const save = (id: string) => void writes.push(saveLesson(id).catch(console.error));
+
   const phase = h('p', { className: 'muted' });
   const body = h('div', { className: 'lesson-body' });
   const prompt = h('p', { className: 'prompt' });
@@ -78,6 +87,7 @@ export function showLesson(root: HTMLElement, lesson: Lesson, back: () => void, 
     foot.classList.toggle('down', is);
     lane.ariaLabel = is ? 'Pedal pisado' : 'Pedal arriba';
     if (echo) sound.pedal(is);
+    if (run && !run.done) tally.press(at);
     run?.pedal(is, at);
   }
 
@@ -113,6 +123,9 @@ export function showLesson(root: HTMLElement, lesson: Lesson, back: () => void, 
     if (!run || run.done) return;
     const wanted = run.pending().includes(midi);
     const wrong = !wanted && lesson.steps[run.index] && !lesson.steps[run.index].includes(midi);
+    tally.press(seconds());
+    if (wanted) tally.answer('hit');
+    else if (wrong) tally.answer('wrong');
     run.noteOn(midi, seconds());
     follow();
     if (wanted) {
@@ -247,13 +260,16 @@ export function showLesson(root: HTMLElement, lesson: Lesson, back: () => void, 
   function result() {
     const { passed, good, total, tip } = run!.result();
     run = null;
-    if (passed) void saveLesson(lesson.id).catch(console.error);
+    if (passed) save(lesson.id);
+    const won = tally.won(...writes);
+    writes = [];
     show(
       'Resultado',
       center(
         text(passed ? '¡Lección superada!' : 'Casi. Prueba otra vez', 'big'),
         lesson.kind !== 'pulse' && text(`${good} de ${total} bien`),
         text(tip),
+        laterAwards(won),
         !!next && button('Siguiente lección', () => openLesson(next.id), passed ? 'primary' : ''),
         button('Repetir', () => play('test'), passed && next ? '' : 'primary'),
       ),
@@ -269,9 +285,14 @@ export function showLesson(root: HTMLElement, lesson: Lesson, back: () => void, 
   function tick(now: number) {
     const elapsed = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
+    tally.tick(elapsed, now / 1000, !!run && !run.done);
     if (run) {
       const at = seconds();
       run.tick(at);
+      if (run.changed && !changed) {
+        changed = true;
+        save('logro-cambio');
+      }
       follow();
       write(prompt, run.done && run.mode === 'try' ? '¡Muy bien! Ahora hazlo bien' : run.prompt);
       write(feedback, run.feedback?.text ?? '');
@@ -322,12 +343,14 @@ export function showLesson(root: HTMLElement, lesson: Lesson, back: () => void, 
     if (document.visibilityState !== 'hidden') return;
     setFoot('screen', false);
     sound.stopAll();
+    void tally.save();
   };
   document.addEventListener('visibilitychange', hush);
 
   return () => {
     if (closed) return;
     closed = true;
+    tally.leave();
     run = null;
     cancelAnimationFrame(frame);
     stopNotes();
