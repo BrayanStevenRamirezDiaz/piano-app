@@ -1,10 +1,12 @@
 import { DEMO } from '../../songs/demo';
 import { lastPlayedEntry, loadEntries, type Entry } from '../../songs/entries';
+import { syncAwards, type Awards } from '../../songs/medals';
 import type { Song } from '../../songs/model';
 import { lastPlayedText, loadDays, readGoal, stars } from '../../songs/progress';
 import { artMaker } from '../art';
 import { h } from '../dom';
 import { iconButton, starRow } from '../icons';
+import { levelCard } from '../levelCard';
 import { pianoStatus } from '../pianoStatus';
 import { songKind } from '../songText';
 import { todayCard } from '../todayCard';
@@ -17,6 +19,7 @@ export interface HomeActions {
 export function showHome(root: HTMLElement, actions: HomeActions) {
   const piano = pianoStatus();
   const today = todayCard();
+  const level = levelCard();
   const hero = h('section', { className: 'hero box' });
   const error = h('p', { className: 'error', ariaLive: 'polite' });
   const arts = artMaker();
@@ -39,9 +42,12 @@ export function showHome(root: HTMLElement, actions: HomeActions) {
 
   async function refresh() {
     try {
-      const [entries, days] = await Promise.all([loadEntries(), loadDays()]);
+      // Si falla lo del nivel, el resto del inicio se ve igual.
+      const awards = syncAwards().catch((cause): Awards | undefined => void console.error(cause));
+      const [entries, days, won] = await Promise.all([loadEntries(), loadDays(), awards]);
       arts.clear();
       today.show(days, readGoal());
+      level.show(won);
       const last = lastPlayedEntry(entries);
       showHero(last ?? entries[0], !!last);
     } catch (cause) {
@@ -54,7 +60,7 @@ export function showHome(root: HTMLElement, actions: HomeActions) {
   }
 
   // No se ve hasta tener los datos, para que nada salte al cargar.
-  const page = h('main', { className: 'page home loading' }, h('h1', { textContent: 'Piano' }), piano.element, today.element, hero, error);
+  const page = h('main', { className: 'page home loading' }, h('h1', { textContent: 'Piano' }), piano.element, today.element, level.element, hero, error);
   root.replaceChildren(page);
   void refresh();
 

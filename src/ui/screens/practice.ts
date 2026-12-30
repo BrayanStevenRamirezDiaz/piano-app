@@ -7,7 +7,9 @@ import { AUTO_SPEEDS, Practice, type Loop } from '../../practice/engine';
 import { fingering } from '../../practice/fingering';
 import { ListenQueue, soundingNotes } from '../../practice/listen';
 import { DEFAULT_CHOICE, HANDS, SPEEDS, type PracticeChoice } from '../../practice/options';
+import { addPlayed } from '../../songs/level';
 import { bestScore, saveScore } from '../../songs/library';
+import { newAwards, syncAwards } from '../../songs/medals';
 import { onKeyboard, type Note, type Song } from '../../songs/model';
 import { ActiveTime, addPracticeTime, liveStars, loadProgress, markPlayed, readGoal, saveMeasure } from '../../songs/progress';
 import { button, h } from '../dom';
@@ -65,10 +67,16 @@ export function showPractice(
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const lastMeasure = song.measures.length - 1;
   const combo = new Combo();
+  /** Aciertos que todavía no se han sumado a los guardados. */
+  let unsaved = 0;
   const sparks = new Sparks();
   /** Compases limpios que había al empezar esta vuelta, para resaltar las estrellas nuevas. */
   let cleanBefore: Promise<number[] | undefined>;
   let closed = false;
+
+  const readAwards = () => syncAwards(goal).catch((cause) => void console.error(cause));
+  /** Nivel y medallas que ya había, para anunciar en el resultado solo lo nuevo. */
+  let known = readAwards();
 
   const canvas = h('canvas', { className: 'stage', role: 'img', ariaLabel: 'Notas que caen sobre el teclado' });
   const message = h('p', { className: 'message', ariaLive: 'polite' });
@@ -101,6 +109,7 @@ export function showPractice(
   }
 
   function restart() {
+    saveTime(); // Antes de que la racha de aciertos vuelva a cero.
     silence();
     listener = null;
     listenJump = null;
@@ -331,6 +340,7 @@ export function showPractice(
     const result = summaryShown || listener ? 'ignored' : practice.press(midi);
     if (result === 'wrong') mistakes.set(measure!, (mistakes.get(measure!) ?? 0) + 1);
     combo.add(result);
+    if (result === 'hit') unsaved++;
     if (result === 'hit' || result === 'wrong') showStreak();
     if (result === 'hit' && !calm.matches) sparks.burst(midi, HAND_COLOR[target!.hand].color);
     const colors = target && HAND_COLOR[target.hand];
@@ -378,20 +388,35 @@ export function showPractice(
     pointers.delete(event.pointerId);
   };
 
-  /** Guarda el tiempo tocado que falta. Se puede llamar las veces que sea. */
-  function saveTime() {
+  /** Guarda el tiempo y los aciertos que faltan. Se puede llamar las veces que sea. */
+  function saveTime(): Promise<unknown> {
+    const saving: Promise<unknown>[] = [];
     const seconds = clock.take();
-    if (!seconds) return;
-    void addPracticeTime(seconds, new Date(), goal).catch((cause) => {
-      clock.giveBack(seconds);
-      console.error(cause);
-    });
+    if (seconds) {
+      saving.push(
+        addPracticeTime(seconds, new Date(), goal).catch((cause) => {
+          clock.giveBack(seconds);
+          console.error(cause);
+        }),
+      );
+    }
+    const notes = unsaved;
+    unsaved = 0;
+    if (notes) {
+      saving.push(
+        addPlayed(notes, combo.best).catch((cause) => {
+          unsaved += notes;
+          console.error(cause);
+        }),
+      );
+    }
+    return Promise.all(saving);
   }
 
   function showSummary() {
     summaryShown = true;
     counted = false;
-    saveTime();
+    const saved = saveTime();
     showSettings(false);
     const run = practice;
     const results = run.results();
@@ -404,13 +429,19 @@ export function showPractice(
       })
       .catch((cause) => void console.error(cause));
     const worst = results.hardest[0];
-    void Promise.all([best, cleanBefore, readClean()]).then(([found, before, after]) => {
+    // Después de guardar el puntaje, el tiempo y las notas.
+    const awards = Promise.all([known, best, saved]).then(async ([old]) => {
+      const now = await readAwards();
+      known = Promise.resolve(now ?? old);
+      return old && now ? newAwards(old, now) : undefined;
+    });
+    void Promise.all([best, cleanBefore, readClean(), awards]).then(([found, before, after, won]) => {
       // Mientras se leía se pudo empezar otra vuelta o salir.
       if (closed || practice !== run || !summaryShown) return;
       summary.replaceChildren(
         resultScreen(
           song,
-          { results, savesScore, jumped, best: found?.old, streak: combo.best, before, after: after ?? [] },
+          { results, savesScore, jumped, best: found?.old, streak: combo.best, before, after: after ?? [], awards: won },
           {
             again: restart,
             practiceWorst: () => setLoop({ from: worst, to: Math.min(lastMeasure, worst + 1) }),
@@ -593,7 +624,8 @@ export function showPractice(
 
   return () => {
     closed = true;
-    saveTime();
+    // También al salir a medias: lo ganado se guarda antes de que se pueda borrar la canción.
+    void saveTime().then(readAwards);
     cancelAnimationFrame(frame);
     stopNotes();
     stopState();

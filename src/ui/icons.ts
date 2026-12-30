@@ -39,6 +39,8 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01',
   stop: 'M7 7h10v10H7z',
+  medal: 'M12 9a6 6 0 110 12 6 6 0 010-12zM8.5 10L5 3h5l2 6M15.5 10L19 3h-5l-2 6',
+  lock: 'M6 11h12v10H6zM8 11V8a4 4 0 018 0v3',
 };
 export type IconName = keyof typeof PATHS;
 

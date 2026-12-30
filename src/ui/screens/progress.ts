@@ -1,9 +1,10 @@
 import { loadEntries, type Entry } from '../../songs/entries';
+import { MEDALS, syncAwards, type Earned } from '../../songs/medals';
 import type { Song } from '../../songs/model';
 import { loadDays, mastery, readGoal, stars, streak, type Days } from '../../songs/progress';
 import { lastWeek, totalStars } from '../../songs/week';
 import { h } from '../dom';
-import { starRow } from '../icons';
+import { icon, starRow } from '../icons';
 
 export function showProgress(root: HTMLElement, open: (song: Song) => void) {
   const content = h('div');
@@ -35,6 +36,24 @@ export function showProgress(root: HTMLElement, open: (song: Song) => void) {
     );
   }
 
+  function medals(earned: Earned) {
+    return h(
+      'ul',
+      { className: 'medals' },
+      ...MEDALS.map(({ id, name, how }) => {
+        const got = id in earned;
+        return h(
+          'li',
+          { className: got ? 'medal got' : 'medal' },
+          icon(got ? 'medal' : 'lock'),
+          h('strong', { textContent: name }),
+          h('span', { className: 'medal-state', textContent: got ? 'Ganada' : 'Bloqueada' }),
+          h('small', { textContent: how }),
+        );
+      }),
+    );
+  }
+
   function songRow({ song, best, progress }: Entry) {
     const percent = mastery(song, progress?.clean ?? []);
     const fill = h('span');
@@ -52,7 +71,7 @@ export function showProgress(root: HTMLElement, open: (song: Song) => void) {
 
   async function refresh() {
     try {
-      const [entries, days] = await Promise.all([loadEntries(), loadDays()]);
+      const [entries, days, awards] = await Promise.all([loadEntries(), loadDays(), syncAwards()]);
       const goal = readGoal();
       const count = streak(days, goal, new Date());
       const rows = entries.map(songRow).sort((a, b) => b.percent - a.percent);
@@ -65,6 +84,8 @@ export function showProgress(root: HTMLElement, open: (song: Song) => void) {
         ),
         h('h2', { textContent: 'Últimos 7 días (minutos)' }),
         week(days, goal),
+        h('h2', { textContent: `Medallas (${Object.keys(awards.medals).length} de ${MEDALS.length})` }),
+        medals(awards.medals),
         h('h2', { textContent: 'Dominio por canción' }),
         h('ul', { className: 'songs' }, ...rows.map((row) => row.element)),
       );

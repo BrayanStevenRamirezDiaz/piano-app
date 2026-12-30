@@ -24,6 +24,18 @@ describe('pantalla de resultado', () => {
     expect(screen.querySelectorAll('.sky .fresh').length).toBeGreaterThan(0);
   });
 
+  it('anuncia el nivel nuevo y las medallas nuevas, y nada si no hay', () => {
+    const awards = { level: 3, medals: [{ id: 'combo' as const, name: '50 seguidos', how: '' }] };
+    const screen = resultScreen(DEMO, { ...RESULT, awards }, actions());
+    expect([...screen.querySelectorAll('.awards li')].map((li) => li.textContent)).toEqual([
+      'Subiste al nivel 3',
+      'Medalla: 50 seguidos',
+    ]);
+    for (const none of [undefined, { level: undefined, medals: [] }]) {
+      expect(resultScreen(DEMO, { ...RESULT, awards: none }, actions()).querySelector('.awards')).toBeNull();
+    }
+  });
+
   it('tiene los tres botones y cada uno hace lo suyo', () => {
     const on = actions();
     const screen = resultScreen(DEMO, RESULT, on);

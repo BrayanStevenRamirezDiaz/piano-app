@@ -72,6 +72,15 @@ div:has(+ .nav) > .page { padding-bottom: calc(88px + env(safe-area-inset-bottom
 .ring-back { stroke: var(--line); }
 .ring-done { stroke: var(--light); stroke-linecap: round; }
 .ring.met .ring-done { stroke: var(--gold); }
+.level p { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+.level small { margin-top: 4px; }
+.medals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; list-style: none; padding: 0; margin: 8px 0 16px; }
+.medal { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 8px; text-align: center; border: 2px dashed var(--line); border-radius: 16px; }
+.medal.got { background: var(--panel); border: 2px solid var(--gold); }
+.medal .icon { width: 28px; height: 28px; color: var(--muted); }
+.medal.got .icon { color: var(--gold); }
+.medal-state { font-size: 12px; color: var(--muted); }
+.medal.got .medal-state { color: var(--gold); font-weight: 600; }
 .hero { display: flex; flex-direction: column; gap: 8px; }
 .hero-song { flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: 0; background: none; border-color: transparent; }
 .hero-song .title { font-size: 20px; }
@@ -158,9 +167,9 @@ body:has(.sheet) { overflow: hidden; }
   .card .stats dt { font-size: 11px; }
   .card .stats dd { font-size: 15px; }
   .card .chips { margin: 2px 0 4px; gap: 4px; }
-  .page.home { max-width: 780px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 12px; align-items: start; }
+  .page.home { max-width: 780px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; column-gap: 12px; align-items: start; }
   .home > h1, .home > .error { grid-column: 1 / -1; }
-  .home > .hero { grid-column: 2; grid-row: 2 / span 2; }
+  .home > .hero { grid-column: 2; grid-row: 2 / span 3; }
   .home .art.wide { height: 26dvh; }
 }
 
@@ -211,6 +220,9 @@ body:has(.sheet) { overflow: hidden; }
 .result-main .stars .icon { width: 56px; height: 56px; stroke-width: 1.5; }
 .result .big { font-size: 44px; font-weight: 700; line-height: 1.1; color: var(--gold); }
 .result .record { font-size: 18px; font-weight: 600; color: var(--gold); }
+.awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; list-style: none; padding: 0; margin: 4px 0 0; }
+.awards li { display: flex; align-items: center; gap: 4px; padding: 2px 10px; border: 1px solid var(--gold); border-radius: 14px; background: var(--panel); font-size: 13px; }
+.awards .icon { width: 16px; height: 16px; color: var(--gold); }
 .result-detail { grid-area: detail; }
 .result-detail p { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
 .result-detail strong { text-align: right; }
